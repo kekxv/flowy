@@ -24,7 +24,8 @@ async def test_public_detail_requires_exact_live_token_and_never_exposes_storage
             response = await client.get(prefix + token)
             assert response.status_code == 200
             assert response.headers['cache-control'] == 'no-store'
-            assert set(response.json()) == {'title', 'summary', 'content', 'expires_at', 'server_time'}
+            assert set(response.json()) == {'title', 'summary', 'content', 'kind', 'expires_at', 'server_time'}
+            assert response.json()['kind'] == 'generic'
             for invalid in [detail.id, detail.token_hash, token[:-1], token + 'x', "' OR 1=1 --", 'x' * 10000]:
                 assert (await client.get(prefix + invalid)).status_code == 410
             assert (await client.post(prefix + token, json={'content': 'injected'})).status_code == 405

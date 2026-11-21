@@ -52,3 +52,9 @@ class WikiCollaboratorResponse(BaseModel):
     permission: str
 
     model_config = {"from_attributes": True}
+
+
+class WikiShareCreate(BaseModel):
+    """Lifetime for a read-only wiki share link (defaults to 24 hours)."""
+
+    expires_in_minutes: int = Field(default=1440, ge=5, le=10080)

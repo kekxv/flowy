@@ -6,10 +6,12 @@ import WikiDetailPage from "./WikiDetailPage"
 
 const wikiMocks = vi.hoisted(() => ({
   addCollaborator: vi.fn(),
+  createWikiShareLink: vi.fn(),
   deleteWikiPage: vi.fn(),
   getWikiPage: vi.fn(),
   getWikiUploadLimit: vi.fn(),
   listCollaborators: vi.fn(),
+  listWikiPages: vi.fn(),
   removeCollaborator: vi.fn(),
   updateWikiPage: vi.fn(),
   uploadWikiFile: vi.fn(),
@@ -127,6 +129,29 @@ describe("WikiDetailPage", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "Edit" }))
     expect(screen.getByLabelText("Summary (Markdown)")).toHaveValue("**Existing** summary")
+  })
+
+  it("creates a temporary read-only share link from the page toolbar", async () => {
+    wikiMocks.getWikiPage.mockResolvedValue({
+      collaborator_ids: [], content: "## Section\n\nBody", created_at: "2026-08-05T00:00:00", id: "wiki-page",
+      is_public: false, owner_display_name: "Owner", owner_id: "admin-user", owner_name: "owner",
+      slug: "wiki-page", summary: "", tags: "", title: "Wiki page", updated_at: "2026-08-05T00:00:00", weight: 0,
+    })
+    wikiMocks.listCollaborators.mockResolvedValue([])
+    wikiMocks.getWikiUploadLimit.mockResolvedValue({ limit: 5 * 1024 * 1024, limit_mb: 5 })
+    wikiMocks.createWikiShareLink.mockResolvedValue({
+      url: "https://flowy.example/#/public/bot-details/share-token",
+      expires_at: "2099-01-01T00:00:00Z",
+      expires_in_minutes: 1440,
+    })
+
+    render(<MemoryRouter initialEntries={["/wiki/wiki-page"]}><Routes><Route path="/wiki/:id" element={<WikiDetailPage />} /></Routes></MemoryRouter>)
+
+    fireEvent.click(await screen.findByRole("button", { name: "生成共享链接" }))
+
+    await waitFor(() => expect(wikiMocks.createWikiShareLink).toHaveBeenCalledWith("wiki-page"))
+    expect(await screen.findByRole("dialog")).toBeInTheDocument()
+    expect(screen.getByDisplayValue("https://flowy.example/#/public/bot-details/share-token")).toBeInTheDocument()
   })
 
   it("deletes an owner page after confirmation and returns to the wiki list", async () => {

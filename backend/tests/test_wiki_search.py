@@ -377,11 +377,16 @@ class TestFuzzySearch:
 class TestHandleWiki:
 
     @pytest.mark.asyncio
-    async def test_unbound_user(self, db_session: AsyncSession):
+    async def test_unbound_user_can_search_public_wiki(self, db_session: AsyncSession):
+        owner = await _create_user(db_session, id="u-unbound-owner", username="unbound-owner", email="owner@ex.com")
+        await _create_wiki_page(db_session, owner.id, "Public Docker", content="public body", is_public=True)
+        await _create_wiki_page(db_session, owner.id, "Private Docker", content="secret body", is_public=False)
         bot_user = await _create_bot_user(db_session, "wx-wiki-1", flowy_user_id=None)
         handlers = CommandHandlers(db=db_session, bot_user=bot_user, wechat_user_id="wx-wiki-1")
-        result = await handlers.handle_wiki(["test"], {})
-        assert "绑定" in result
+        result = await handlers.handle_wiki(["Docker"], {})
+        assert "Public Docker" in result
+        assert "Private Docker" not in result
+        assert "绑定" not in result
 
     @pytest.mark.asyncio
     async def test_no_results(self, db_session: AsyncSession):

@@ -24,6 +24,8 @@ import {
   ChevronRight,
   Star,
   FileText,
+  Share2,
+  Link2,
 } from "lucide-react";
 import {
   getWikiPage,
@@ -35,6 +37,7 @@ import {
   uploadWikiFile,
   getWikiUploadLimit,
   listWikiPages,
+  createWikiShareLink,
   type WikiPageData,
   type WikiCollaboratorData,
 } from "../api/wiki";
@@ -42,43 +45,12 @@ import api from "../api/client";
 import { useAuthStore } from "../store/authStore";
 import { Skeleton } from "../components/ui/Skeleton";
 import { formatDateTime } from "../utils/time";
+import { buildHeadingComponents, buildMarkdownOutline } from "../components/MarkdownOutline";
 
 interface UserData {
   id: string;
   username: string;
   display_name: string;
-}
-
-interface OutlineItem {
-  id: string;
-  text: string;
-  level: number;
-  line: number;
-}
-
-/** Headings (h1–h3) outside code fences, with ids used by both TOC and anchors. */
-function buildOutline(markdown: string): OutlineItem[] {
-  const items: OutlineItem[] = [];
-  let inFence = false;
-  markdown.split("\n").forEach((rawLine, index) => {
-    const line = rawLine.trimEnd();
-    if (/^\s*(```|~~~)/.test(line)) {
-      inFence = !inFence;
-      return;
-    }
-    if (inFence) return;
-    const match = /^(#{1,3})\s+(.+?)\s*#*$/.exec(line);
-    if (!match) return;
-    const raw = match[2] ?? "";
-    const text = raw
-      .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
-      .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
-      .replace(/[*_`~]/g, "")
-      .trim();
-    if (!text) return;
-    items.push({ id: `wiki-heading-${index + 1}`, text, level: (match[1] ?? "#").length, line: index + 1 });
-  });
-  return items;
 }
 
 export default function WikiDetailPage() {
@@ -112,6 +84,13 @@ export default function WikiDetailPage() {
   const [tocOpen, setTocOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [related, setRelated] = useState<WikiPageData[]>([]);
+
+  // Temporary read-only share link (same mechanism as the bot detail link).
+  const [shareOpen, setShareOpen] = useState(false);
+  const [shareUrl, setShareUrl] = useState("");
+  const [shareExpiresAt, setShareExpiresAt] = useState("");
+  const [sharing, setSharing] = useState(false);
+  const [shareCopied, setShareCopied] = useState(false);
 
   useEffect(() => {
     getWikiUploadLimit().then(d => setUploadLimitMb(d.limit_mb)).catch(() => {});
@@ -147,18 +126,13 @@ export default function WikiDetailPage() {
     void fetchPage();
   }, [fetchPage]);
 
-  const outline = useMemo(() => (editing ? [] : buildOutline(page?.content || "")), [editing, page?.content]);
+  const outline = useMemo(
+    () => (editing ? [] : buildMarkdownOutline(page?.content || "")),
+    [editing, page?.content]
+  );
 
   // Anchor ids must come from the Markdown line numbers so they survive re-renders.
-  const headingComponents = useMemo(() => {
-    const idByLine = new Map(outline.map(item => [item.line, item.id]));
-    const makeHeading = (Tag: "h1" | "h2" | "h3") =>
-      function Heading({ node, children }: { node?: { position?: { start?: { line?: number } } }; children?: React.ReactNode }) {
-        const line = node?.position?.start?.line;
-        return <Tag id={line ? idByLine.get(line) : undefined}>{children}</Tag>;
-      };
-    return { h1: makeHeading("h1"), h2: makeHeading("h2"), h3: makeHeading("h3") };
-  }, [outline]);
+  const headingComponents = useMemo(() => buildHeadingComponents(outline), [outline]);
 
   // Highlight the heading currently in view (scroll-position based: the app
   // scrolls inside .ws-main, not the window).
@@ -260,6 +234,41 @@ export default function WikiDetailPage() {
       setTimeout(() => setCopied(false), 1600);
     } catch {
       setCopied(false);
+    }
+  };
+
+  const copyShareUrl = async () => {
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setShareCopied(true);
+      setTimeout(() => setShareCopied(false), 1600);
+    } catch {
+      setShareCopied(false);
+    }
+  };
+
+  const handleCreateShareLink = async () => {
+    if (!page || sharing) return;
+    setSharing(true);
+    try {
+      const share = await createWikiShareLink(page.id);
+      setShareUrl(share.url);
+      setShareExpiresAt(share.expires_at);
+      setShareOpen(true);
+      setShareCopied(false);
+      // Best-effort auto copy; the dialog always shows the URL as a fallback.
+      try {
+        await navigator.clipboard.writeText(share.url);
+        setShareCopied(true);
+        setTimeout(() => setShareCopied(false), 1600);
+      } catch {
+        // Clipboard may be unavailable (e.g. insecure context).
+      }
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "";
+      alert(t("wiki.share_link_failed", "生成共享链接失败") + (msg ? `: ${msg}` : ""));
+    } finally {
+      setSharing(false);
     }
   };
 
@@ -398,6 +407,20 @@ export default function WikiDetailPage() {
             <button onClick={() => void handleCopyLink()} className="btn btn-ghost btn-sm" title={t("wiki.copy_link", "复制链接")}>
               {copied ? <Check size={13} className="text-emerald-500" /> : <Copy size={13} />}
               <span className="hidden sm:inline">{copied ? t("wiki.link_copied", "已复制") : t("wiki.copy_link", "复制链接")}</span>
+            </button>
+          )}
+          {!editing && (
+            <button
+              onClick={() => void handleCreateShareLink()}
+              disabled={sharing}
+              className="btn btn-ghost btn-sm"
+              aria-label={t("wiki.share_link", "生成共享链接")}
+              title={t("wiki.share_link", "生成共享链接")}
+            >
+              <Share2 size={13} />
+              <span className="hidden sm:inline">
+                {sharing ? t("wiki.share_link_creating", "生成中...") : t("wiki.share_link", "生成共享链接")}
+              </span>
             </button>
           )}
           {canEdit && !editing && (
@@ -852,6 +875,58 @@ export default function WikiDetailPage() {
                 <span className="ml-auto shrink-0 text-[10.5px] text-[var(--text-faint)]">{item.owner_display_name || item.owner_name}</span>
               </Link>
             ))}
+          </div>
+        </div>
+      )}
+
+      {/* Share link dialog */}
+      {shareOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="wiki-share-title"
+          onClick={() => setShareOpen(false)}
+        >
+          <div className="panel w-full max-w-lg p-5" onClick={(event) => event.stopPropagation()}>
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 id="wiki-share-title" className="flex items-center gap-2 text-[15px] font-semibold text-[var(--text)]">
+                  <Share2 size={15} />{t("wiki.share_link_title", "共享链接")}
+                </h2>
+                <p className="mt-1.5 text-[12px] leading-relaxed text-[var(--text-muted)]">
+                  {t("wiki.share_link_hint", "任何拿到链接的人都能在有效期内查看此页面，无需登录。")}
+                </p>
+              </div>
+              <button
+                onClick={() => setShareOpen(false)}
+                className="rounded-[6px] p-1 text-[var(--text-faint)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text)]"
+                aria-label={t("common.close", "关闭")}
+              >
+                <X size={15} />
+              </button>
+            </div>
+            <div className="mt-4 flex items-center gap-2">
+              <Link2 size={14} className="shrink-0 text-[var(--text-faint)]" />
+              <input
+                readOnly
+                value={shareUrl}
+                className="input min-w-0 flex-1 font-mono text-[12px]"
+                onFocus={(event) => event.currentTarget.select()}
+              />
+              <button onClick={() => void copyShareUrl()} className="btn btn-primary btn-sm shrink-0">
+                {shareCopied ? <Check size={14} /> : <Copy size={14} />}
+                {shareCopied ? t("wiki.link_copied", "已复制") : t("common.copy", "复制")}
+              </button>
+            </div>
+            {shareExpiresAt && (
+              <p className="mt-3 flex items-center gap-1.5 text-[11px] text-[var(--text-faint)]">
+                <Clock size={11} />
+                {t("wiki.share_link_expires", "有效期至 {{date}}", {
+                  date: formatDateTime(shareExpiresAt, i18n?.language),
+                })}
+              </p>
+            )}
           </div>
         </div>
       )}

@@ -48,7 +48,8 @@
     "saving": "保存中…",
     "close": "关闭",
     "prev": "上一页",
-    "next": "下一页"
+    "next": "下一页",
+    "copy": "复制"
   },
   "auth": {
     "login": "登录",
@@ -468,6 +469,12 @@
     "clear_filters": "清空筛选",
     "copy_link": "复制链接",
     "link_copied": "已复制",
+    "share_link": "生成共享链接",
+    "share_link_creating": "生成中...",
+    "share_link_title": "共享链接",
+    "share_link_hint": "任何拿到链接的人都能在有效期内查看此页面，无需登录。",
+    "share_link_expires": "有效期至 {{date}}",
+    "share_link_failed": "生成共享链接失败",
     "toc": "目录",
     "overview": "概要",
     "updated_at": "更新时间",

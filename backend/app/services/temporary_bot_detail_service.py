@@ -17,13 +17,22 @@ def hash_detail_token(token: str) -> str:
 
 
 class TemporaryBotDetailService:
-    async def create(self, db: AsyncSession, creator_id: str | None, title: str, summary: str, content: str, expires_in_minutes: int = 1440):
+    async def create(
+        self,
+        db: AsyncSession,
+        creator_id: str | None,
+        title: str,
+        summary: str,
+        content: str,
+        expires_in_minutes: int = 1440,
+        kind: str = "generic",
+    ):
         if not MIN_EXPIRY_MINUTES <= expires_in_minutes <= MAX_EXPIRY_MINUTES:
             raise ValueError(f"Expiry must be between {MIN_EXPIRY_MINUTES} and {MAX_EXPIRY_MINUTES} minutes")
         raw = secrets.token_urlsafe(32)
         detail = TemporaryBotDetail(
             token_hash=hash_detail_token(raw), token_encrypted=encrypt_token(raw), creator_id=creator_id,
-            title=title, summary=summary, content=content,
+            kind=kind, title=title, summary=summary, content=content,
             expires_at=(datetime.now(UTC) + timedelta(minutes=expires_in_minutes)).isoformat(),
         )
         db.add(detail)

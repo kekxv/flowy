@@ -2,6 +2,7 @@
 
 import json
 import logging
+import re
 import time
 import uuid
 from datetime import datetime
@@ -73,6 +74,61 @@ def split_for_wecom(text: str, max_bytes: int = WECOM_MSG_MAX_BYTES) -> list[str
         chunks.append(current)
 
     return chunks
+
+
+# Short acknowledgements that do not need a bot reply, even when the user
+# accidentally @-mentions the bot (e.g. "@assistant 收到").
+_ACK_TOKENS = tuple(sorted({
+    "收到", "收到啦", "收到了", "好的", "好滴", "好嘞", "好的吧", "好",
+    "行", "可以", "嗯", "嗯嗯", "哦", "知道了", "知了", "明白了", "明白",
+    "了解了", "了解", "谢谢", "谢谢你", "谢了", "辛苦了", "辛苦",
+    "ok", "okay", "thx", "thanks", "thankyou", "👌", "👍", "🙏",
+}, key=len, reverse=True))
+
+_RESEND_HINTS = (
+    "再发", "重发", "重新发", "再传", "重新传", "再给一次", "再给我",
+    "再发一次", "再发下", "再发一遍", "发一下",
+    "文件损坏", "下载损坏", "下载失败", "下载不了", "下载有问题",
+    "打不开", "链接失效", "重新生成", "再生成",
+)
+
+# Patterns that identify content previously produced by this bot. They are only
+# used when the user explicitly asks for a resend, never for ordinary messages.
+_BOT_OUTPUT_PATTERNS = (
+    re.compile(r"\[点击查看详情\]\("),
+    re.compile(r"\[[^\]]*下载[^\]]*\]\("),
+    re.compile(r"找到\s*\*{0,2}\d+\*{0,2}\s*个匹配"),
+    re.compile(r"匹配[「\"][^」\"\n]+[」\"]的文件"),
+    re.compile(r"知识库搜索结果"),
+    re.compile(r"最近的知识库页面"),
+    re.compile(r"软件版本总览"),
+    re.compile(r"软件版本查询结果"),
+    re.compile(r"问题列表"),
+    re.compile(r"问题统计"),
+)
+
+
+def is_acknowledgement(text: str) -> bool:
+    """Return True for short acknowledgements such as "收到" or "好的"."""
+    if not text or not text.strip():
+        return False
+    normalized = re.sub(r"[\s。.!！~～,，、:：;；…]+", "", text).lower()
+    for token in _ACK_TOKENS:
+        normalized = normalized.replace(token, "")
+    return normalized == ""
+
+
+def is_resend_request(text: str) -> bool:
+    """Return True when the user asks for previously sent content again."""
+    lowered = (text or "").lower()
+    return any(hint in lowered for hint in _RESEND_HINTS)
+
+
+def looks_like_bot_output(text: str) -> bool:
+    """Heuristically check whether quoted content came from the bot."""
+    if not text:
+        return False
+    return any(pattern.search(text) for pattern in _BOT_OUTPUT_PATTERNS)
 
 
 class WeChatWorkBotService:
@@ -167,12 +223,15 @@ class WeChatWorkBotService:
                     "assign" if wechat_user_id in self._pending_assignments else
                     "wiki" if wechat_user_id in self._pending_wiki else None
                 )
-                if pending_command and (not bot_user or not check_permission(bot_user.role, pending_command)):
-                    self._pending_assignments.pop(wechat_user_id, None)
-                    self._pending_wiki.pop(wechat_user_id, None)
-                    if self._client:
-                        await self._client.reply_text(frame, "⚠️ 当前没有权限继续此操作，请重新查询或联系管理员。")
-                    return
+                if pending_command:
+                    cmd_def = COMMANDS.get(pending_command, {})
+                    allowed = bool(bot_user and check_permission(bot_user.role, pending_command))
+                    if not allowed and not cmd_def.get("allow_unregistered"):
+                        self._pending_assignments.pop(wechat_user_id, None)
+                        self._pending_wiki.pop(wechat_user_id, None)
+                        if self._client:
+                            await self._client.reply_text(frame, "⚠️ 当前没有权限继续此操作，请重新查询或联系管理员。")
+                        return
 
             # 2.5. Check for pending assignment numeric reply
             if wechat_user_id in self._pending_assignments:
@@ -214,9 +273,10 @@ class WeChatWorkBotService:
                     idx = int(text) - 1 if text.isascii() and len(text) <= 3 else -1
                     if 0 <= idx < len(page_ids):
                         from app.services import wiki_service
+                        # Unbound readers (user_id=None) can still open public pages.
                         page = await wiki_service.get_page_for_user(
-                            db, page_ids[idx], bot_user.flowy_user_id
-                        ) if bot_user.flowy_user_id else None
+                            db, page_ids[idx], bot_user.flowy_user_id if bot_user else None
+                        )
                         if page:
                             # Convert local file paths to public URLs
                             import re as _re
@@ -234,7 +294,9 @@ class WeChatWorkBotService:
                                     content,
                                 )
                             handlers = CommandHandlers(db, bot_user, wechat_user_id, client=self._client, frame=frame)
-                            response = await handlers._temporary_detail(page.title, content, page.summary or None)
+                            response = await handlers._temporary_detail(
+                                page.title, content, page.summary or None, kind="wiki"
+                            )
                             if self._client:
                                 await self._client.reply_markdown(frame, response)
                             await self._log_command(
@@ -250,6 +312,17 @@ class WeChatWorkBotService:
                         if self._client:
                             await self._client.reply_text(frame, f"❌ 无效序号，请输入 1-{len(page_ids)}")
                         return
+
+            # 2.7. Resend a quoted bot result (e.g. "再发一次，文件损坏").
+            # WeChat only includes quoted text, so re-run the original search
+            # where possible to produce fresh download links.
+            if (
+                not msg_ctx.text.strip().startswith("/")
+                and is_resend_request(msg_ctx.text)
+                and looks_like_bot_output(msg_ctx.quoted_content)
+            ):
+                await self._resend_quoted(db, frame, msg_ctx, bot_user)
+                return
 
             # 3. Parse command
             parsed = await cmd_parser.parse(msg_ctx)
@@ -350,8 +423,11 @@ class WeChatWorkBotService:
         In group chats, if a message @-mentions the bot *and* other people but
         no command was matched, the message is likely aimed at the other people
         (e.g. "@assistant @alice 帮忙处理一下"), so replying with a help hint
-        would be noise.
+        would be noise. A bare acknowledgement ("收到", "好的") also needs no
+        reply even when the bot was @-mentioned by accident.
         """
+        if is_acknowledgement(msg_ctx.text):
+            return True
         if msg_ctx.chattype != "group":
             return False
         mentioned = msg_ctx.mentioned_list
@@ -364,6 +440,86 @@ class WeChatWorkBotService:
         bot_mentioned = bot_userid in mentioned_ids
         others_mentioned = any(m != bot_userid for m in mentioned_ids)
         return bot_mentioned and others_mentioned
+
+    async def _resend_quoted(self, db: AsyncSession, frame: dict, msg_ctx, bot_user) -> None:
+        """Re-send a quoted bot result, regenerating links when possible."""
+        quoted = (msg_ctx.quoted_content or "").strip()
+        if not quoted:
+            return
+
+        # File search results: re-run the search so download tokens are fresh.
+        file_match = re.search(r"匹配[「\"]([^」\"\n]+)[」\"]", quoted)
+        if file_match:
+            if not bot_user or not check_permission(bot_user.role, "file"):
+                if self._client:
+                    await self._client.reply_text(
+                        frame, "⚠️ 当前账号没有权限重新发送文件搜索结果，请先绑定或联系管理员。"
+                    )
+                return
+            keywords = [part.strip() for part in file_match.group(1).split(" / ") if part.strip()]
+            handlers = CommandHandlers(
+                db, bot_user, msg_ctx.from_userid, client=self._client, frame=frame
+            )
+            frame["_bot_client"] = self._client
+            try:
+                response = await handlers.handle_file(keywords, {}, frame)
+                status, error = "success", None
+            except Exception as exc:
+                logger.exception("Failed to resend quoted file results")
+                response = "❌ 重新发送失败，请稍后重试或联系管理员。"
+                status, error = "failed", str(exc)
+            if self._client:
+                for chunk in split_for_wecom(response):
+                    await self._client.reply_markdown(frame, chunk)
+            await self._log_command(
+                db, msg_ctx.from_userid, bot_user.flowy_user_id,
+                "file", keywords, response, status, error,
+            )
+            return
+
+        # Temporary detail links: clone the stored detail with a fresh token.
+        link_match = re.search(r"\[点击查看详情\]\(([^)\s]+)\)", quoted)
+        if link_match:
+            from app.services.temporary_bot_detail_service import TemporaryBotDetailService
+            from app.utils.settings import get_frontend_url
+
+            token = link_match.group(1).rstrip("/").split("/")[-1]
+            detail_service = TemporaryBotDetailService()
+            stored = await detail_service.get_active(db, token)
+            if stored:
+                _, raw_token = await detail_service.create(
+                    db,
+                    bot_user.flowy_user_id if bot_user else None,
+                    stored.title,
+                    stored.summary,
+                    stored.content,
+                    kind=stored.kind,
+                )
+                try:
+                    base = (await get_frontend_url(db)).rstrip("/")
+                except Exception:
+                    base = ""
+                url = f"{base}/#/public/bot-details/{raw_token}" if base else f"/public/bot-details/{raw_token}"
+                response = f"**{stored.title}**\n\n{stored.summary}\n\n[点击查看详情]({url})"
+            else:
+                response = "❌ 原内容链接已失效，请重新发送查询指令。"
+            if self._client:
+                for chunk in split_for_wecom(response):
+                    await self._client.reply_markdown(frame, chunk)
+            await self._log_command(
+                db, msg_ctx.from_userid, bot_user.flowy_user_id if bot_user else None,
+                "resend", [], response, "success", None,
+            )
+            return
+
+        # Fallback: echo the quoted bot content (e.g. /soft download links).
+        if self._client:
+            for chunk in split_for_wecom(quoted):
+                await self._client.reply_markdown(frame, chunk)
+        await self._log_command(
+            db, msg_ctx.from_userid, bot_user.flowy_user_id if bot_user else None,
+            "resend", [], quoted, "success", None,
+        )
 
     def _extract_mentions(self, frame: dict) -> list[str]:
         """Extract @mentioned userids from incoming message frame."""

@@ -20,6 +20,7 @@ async def get_public_bot_detail(token: str, response: Response, db: AsyncSession
         "title": detail.title,
         "summary": detail.summary,
         "content": detail.content,
+        "kind": detail.kind,
         "expires_at": detail.expires_at,
         "server_time": datetime.now(UTC).isoformat(),
     }

@@ -44,8 +44,13 @@ COMMANDS: dict[str, dict[str, Any]] = {
     "milestone": {"handler": "handle_milestone", "roles": ["helper", "admin"], "aliases": ["里程碑", "版本", "迭代"]},
     # Software / versions
     "soft": {"handler": "handle_soft", "roles": ["viewer", "helper", "admin"], "aliases": ["软件", "软件版本", "版本信息", "制品", "制品软件"]},
-    # Wiki / Knowledge Base
-    "wiki": {"handler": "handle_wiki", "roles": ["viewer", "helper", "admin"], "aliases": ["知识库", "wiki", "搜索知识库"]},
+    # Wiki / Knowledge Base (public search is open to every group member)
+    "wiki": {
+        "handler": "handle_wiki",
+        "roles": ["viewer", "helper", "admin"],
+        "aliases": ["知识库", "wiki", "搜索知识库"],
+        "allow_unregistered": True,
+    },
     # Intranet file search
     "file": {"handler": "handle_file", "roles": ["viewer", "helper", "admin"], "aliases": ["文件", "搜索文件", "查找文件", "下载文件"]},
     # User management (admin only)

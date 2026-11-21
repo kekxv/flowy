@@ -846,6 +846,54 @@ html[data-navigating="true"] .ws-main .page-wrap {
 .bot-detail-prose code { color:#4f46e5; background:#f1f2f5; }
 .bot-detail-prose pre { margin: 1.4em 0; background: #f6f7f8; border-color: #eceef0; }
 .bot-detail-footer { padding-top: 18px; color: #a1a7b0; }
+.wiki-share-toc {
+  padding: 16px 22px 18px;
+  border: 1px solid #e5e8ec;
+  border-radius: 4px;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(30, 36, 45, .04);
+}
+.wiki-share-toc-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 10px;
+  color: #5b6470;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .02em;
+}
+.wiki-share-toc-title span {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 19px;
+  padding: 0 6px;
+  border-radius: 999px;
+  color: #6366f1;
+  background: #eef2ff;
+  font-size: 10px;
+  font-weight: 700;
+}
+.wiki-share-toc-list { margin: 0; padding: 0; list-style: none; }
+.wiki-share-toc-list li { margin: 1px 0; }
+.wiki-share-toc-list button {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  padding: 3px 6px;
+  border: 0;
+  border-radius: 4px;
+  color: #5b6470;
+  background: transparent;
+  font-size: 12.5px;
+  line-height: 1.5;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.wiki-share-toc-list button:hover { color: #4f46e5; background: #f5f6ff; }
 .bot-detail-state { min-height: 440px; padding: 120px 24px; border-radius: 4px; background: #fff; }
 @media (max-width:640px) {
   .bot-detail-page { padding: 0 8px 30px; }
@@ -854,6 +902,7 @@ html[data-navigating="true"] .ws-main .page-wrap {
   .bot-detail-hero h1 { font-size: 26px; }
   .bot-detail-summary { margin-top: 14px; font-size: 13px; }
   .bot-detail-card { padding: 6px 20px 30px; }
+  .wiki-share-toc { padding: 14px 16px 16px; }
   .bot-detail-pages { gap:10px; }
   .bot-detail-reports { padding:24px 20px 26px; }
   .bot-detail-reports-heading h2 { font-size:19px; }

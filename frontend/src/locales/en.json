@@ -48,7 +48,8 @@
     "saving": "Saving…",
     "close": "Close",
     "prev": "Previous",
-    "next": "Next"
+    "next": "Next",
+    "copy": "Copy"
   },
   "auth": {
     "login": "Login",
@@ -468,6 +469,12 @@
     "clear_filters": "Clear filters",
     "copy_link": "Copy link",
     "link_copied": "Copied",
+    "share_link": "Share link",
+    "share_link_creating": "Creating...",
+    "share_link_title": "Share link",
+    "share_link_hint": "Anyone with this link can read the page until it expires, without signing in.",
+    "share_link_expires": "Valid until {{date}}",
+    "share_link_failed": "Failed to create share link",
     "toc": "On this page",
     "overview": "Overview",
     "updated_at": "Updated",

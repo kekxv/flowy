@@ -52,3 +52,25 @@ it('preserves test-report headings inside ordinary wiki articles', async () => {
   await screen.findByText('WIKI_REPORT_SECTION')
   expect(screen.queryByRole('button', { name: /查看报告/ })).not.toBeInTheDocument()
 })
+it('renders a reading TOC for shared wiki pages', async () => {
+  vi.mocked(getPublicBotDetail).mockResolvedValue({
+    ...detail,
+    kind: 'wiki',
+    title: '知识库页面',
+    summary: '页面概要',
+    content: '## 第一节\n\n正文一\n\n### 小节\n\n正文二\n\n## 第二节\n\n正文三',
+  })
+  const { container } = show()
+  await screen.findByText('正文一')
+  const toc = screen.getByRole('navigation', { name: '目录' })
+  expect(toc).toHaveTextContent('第一节')
+  expect(toc).toHaveTextContent('小节')
+  expect(toc).toHaveTextContent('第二节')
+  expect(container.querySelectorAll('.bot-detail-prose h2[id^="wiki-heading-"]')).toHaveLength(2)
+})
+it('does not render the wiki TOC for generic bot details', async () => {
+  vi.mocked(getPublicBotDetail).mockResolvedValue(detail)
+  show()
+  await screen.findByText('申请目标正文')
+  expect(screen.queryByRole('navigation', { name: '目录' })).not.toBeInTheDocument()
+})

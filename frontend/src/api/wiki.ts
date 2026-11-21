@@ -118,3 +118,19 @@ export async function addCollaborator(
 export async function removeCollaborator(pageId: string, userId: string): Promise<void> {
   await api.delete(`/wiki/${pageId}/collaborators/${userId}`);
 }
+
+export interface WikiShareLink {
+  url: string;
+  expires_at: string;
+  expires_in_minutes: number;
+}
+
+export async function createWikiShareLink(
+  pageId: string,
+  expiresInMinutes = 1440
+): Promise<WikiShareLink> {
+  const res = await api.post(`/wiki/${pageId}/share`, {
+    expires_in_minutes: expiresInMinutes,
+  });
+  return res.data;
+}

@@ -209,10 +209,13 @@ async def get_page_by_id(
 async def get_page_for_user(
     db: AsyncSession,
     page_id: str,
-    user_id: str,
+    user_id: str | None,
     is_admin: bool = False,
 ) -> WikiPage | None:
-    """Get a wiki page if visible to the given user."""
+    """Get a wiki page if visible to the given user.
+
+    ``user_id=None`` means an anonymous/bot reader: only public pages qualify.
+    """
     result = await db.execute(
         select(WikiPage)
         .where(WikiPage.id == page_id)
@@ -336,8 +339,14 @@ async def get_collaborators(db: AsyncSession, page: WikiPage) -> list[dict]:
 # ─── Permission Checks ──────────────────────────────────────
 
 
-def _can_view(page: WikiPage, user_id: str) -> bool:
-    """Check if user can view the page."""
+def _can_view(page: WikiPage, user_id: str | None) -> bool:
+    """Check if user can view the page.
+
+    ``user_id=None`` represents an anonymous bot reader, who can only see
+    public pages.
+    """
+    if user_id is None:
+        return bool(page.is_public)
     if page.owner_id == user_id:
         return True
     if page.is_public:
@@ -367,7 +376,7 @@ async def can_edit(db: AsyncSession, page: WikiPage, user_id: str) -> bool:
     return await _can_edit(db, page, user_id)
 
 
-def can_view(page: WikiPage, user_id: str) -> bool:
+def can_view(page: WikiPage, user_id: str | None) -> bool:
     return _can_view(page, user_id)
 
 
@@ -448,16 +457,19 @@ def _relevance_score(page: WikiPage, tokens: list[str], exact_keyword: str = "")
 async def fuzzy_search(
     db: AsyncSession,
     keyword: str,
-    user_id: str,
+    user_id: str | None,
     related_user_ids: list[str] | None = None,
     limit: int = 10,
 ) -> list[WikiPage]:
     """Fuzzy search wiki pages, ranked by relevance.
 
-    Searches visible wiki pages by title, tags, and
-    overview summary — the page body is never searched. A page whose title
-    matches the keyword exactly is returned directly; other pages are ranked
-    by relevance (title > tags > overview).
+    Searches every page the reader may see — their own, shared-with-them, and
+    all public pages — without restricting results to users related through
+    issues. ``user_id=None`` (an unbound bot user) searches public pages only.
+    The page body is never searched; only title, tags, and overview summary are.
+
+    A page whose title matches the keyword exactly is returned directly; other
+    pages are ranked by relevance (title > tags > overview).
     """
     if not keyword or not keyword.strip():
         return []
@@ -468,15 +480,19 @@ async def fuzzy_search(
         return []
 
     # Issue co-assignment does not grant access to another user's private wiki.
-    own_filter = WikiPage.owner_id == user_id
+    # The parameter is kept for callers that still pass issue relations, but it
+    # deliberately does not narrow (or widen) the result set.
     public_filter = WikiPage.is_public == True  # noqa: E712
-    collab_filter = WikiPage.id.in_(
-        select(wiki_collaborators_table.c.wiki_id).where(
-            wiki_collaborators_table.c.user_id == user_id
-        )
-    )
-
-    visibility_conditions = [own_filter, public_filter, collab_filter]
+    visibility_conditions = [public_filter]
+    if user_id:
+        visibility_conditions.extend([
+            WikiPage.owner_id == user_id,
+            WikiPage.id.in_(
+                select(wiki_collaborators_table.c.wiki_id).where(
+                    wiki_collaborators_table.c.user_id == user_id
+                )
+            ),
+        ])
     visibility = or_(*visibility_conditions)
 
     # Exact/complete title match is the highest priority — return it directly,
@@ -588,21 +604,28 @@ async def search_for_bot(
 
 async def get_recent_pages_for_bot(
     db: AsyncSession,
-    user_id: str,
+    user_id: str | None,
     limit: int = 10,
 ) -> list[WikiPage]:
-    """Get recent wiki pages visible to the user (for bot listing)."""
-    own_filter = WikiPage.owner_id == user_id
-    collab_filter = WikiPage.id.in_(
-        select(wiki_collaborators_table.c.wiki_id).where(
-            wiki_collaborators_table.c.user_id == user_id
-        )
-    )
+    """Get recent wiki pages visible to the reader (for bot listing).
+
+    ``user_id=None`` lists public pages only.
+    """
     public_filter = WikiPage.is_public == True  # noqa: E712
+    if user_id:
+        own_filter = WikiPage.owner_id == user_id
+        collab_filter = WikiPage.id.in_(
+            select(wiki_collaborators_table.c.wiki_id).where(
+                wiki_collaborators_table.c.user_id == user_id
+            )
+        )
+        visibility = or_(own_filter, collab_filter, public_filter)
+    else:
+        visibility = public_filter
 
     result = await db.execute(
         select(WikiPage)
-        .where(or_(own_filter, collab_filter, public_filter))
+        .where(visibility)
         .options(selectinload(WikiPage.owner))
         .order_by(WikiPage.updated_at.desc())
         .limit(limit)

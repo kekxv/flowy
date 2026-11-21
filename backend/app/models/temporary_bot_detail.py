@@ -14,6 +14,9 @@ class TemporaryBotDetail(Base):
     token_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True, index=True)
     token_encrypted: Mapped[str | None] = mapped_column(Text, nullable=True)
     creator_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    # "wiki" pages get the reading TOC on the public detail page; other bot
+    # details keep the generic layout.
+    kind: Mapped[str] = mapped_column(String(16), nullable=False, default="generic", server_default="generic")
     title: Mapped[str] = mapped_column(String(500), nullable=False)
     summary: Mapped[str] = mapped_column(Text, default="")
     content: Mapped[str] = mapped_column(Text, default="")

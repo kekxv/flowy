@@ -98,7 +98,13 @@ class CommandHandlers:
         # Set by handlers to pass pending selection data back to service
         self.pending_wiki_results: list[str] | None = None
 
-    async def _temporary_detail(self, title: str, content: str, summary: str | None = None) -> str:
+    async def _temporary_detail(
+        self,
+        title: str,
+        content: str,
+        summary: str | None = None,
+        kind: str = "generic",
+    ) -> str:
         """Store long read-only output and return a compact WeChat markdown reply."""
         from app.services.temporary_bot_detail_service import TemporaryBotDetailService
         from app.utils.settings import get_frontend_url
@@ -109,7 +115,9 @@ class CommandHandlers:
         if len(short) > 140:
             short = short[:137].rstrip() + "..."
         creator_id = self.bot_user.flowy_user_id if self.bot_user else None
-        _, token = await TemporaryBotDetailService().create(self.db, creator_id, title[:500], short, content)
+        _, token = await TemporaryBotDetailService().create(
+            self.db, creator_id, title[:500], short, content, kind=kind
+        )
         try:
             base = (await get_frontend_url(self.db)).rstrip("/")
         except Exception:
@@ -226,7 +234,7 @@ class CommandHandlers:
 | `/view` `/查看` <编号或标题> | 查看问题/需求详情 |
 | `/stats` `/统计` | 问题统计 |
 | `/test` `/测试` <编号> | 查询测试申请状态和报告 |
-| `/wiki` `/知识库` [关键词] | 搜索知识库 |
+| `/wiki` `/知识库` [关键词] | 搜索知识库（公开页面无需绑定账号） |
 | `/file` `/文件` [关键词] | 搜索内网文件 |
 | `/soft` `/软件` [组件标识] [/all] | 软件版本说明与下载；`/all`（或 `--all`）查看全部历史版本 |
 
@@ -1709,23 +1717,22 @@ class CommandHandlers:
         """Handle /wiki command — search, list, or add wiki pages.
 
         Usage:
-        - /wiki — list recent wiki pages
-        - /wiki add 标题 | 内容 — quick add a private wiki page
-        - /wiki 关键词 — search wiki
+        - /wiki — list recent wiki pages (public pages for unbound users)
+        - /wiki add 标题 | 内容 — quick add a private wiki page (bound users)
+        - /wiki 关键词 — search every public wiki page, no issue relation needed
         """
         from app.services import wiki_service
 
-        if not self.bot_user or not self.bot_user.flowy_user_id:
-            return "⚠️ 请先使用 `/bind` 绑定 Flowy 账号"
-
-        user_id = self.bot_user.flowy_user_id
+        user_id = self.bot_user.flowy_user_id if self.bot_user else None
+        is_bound = bool(user_id)
 
         # No args: list recent pages
         if not args:
             import re as _re
             pages = await wiki_service.get_recent_pages_for_bot(self.db, user_id, limit=10)
             if not pages:
-                return "📚 暂无知识库页面\n\n使用 `/wiki add 标题 | 内容` 快速添加"
+                hint = "使用 `/wiki add 标题 | 内容` 快速添加" if is_bound else "暂无公开知识库页面"
+                return f"📚 暂无知识库页面\n\n{hint}"
             lines = ["📚 **最近的知识库页面**\n"]
             for p in pages:
                 visibility = "🌐" if p.is_public else "🔒"
@@ -1751,10 +1758,12 @@ class CommandHandlers:
                         parts.append(f"📎{file_count}文件")
                     lines.append(f"  _({'  '.join(parts)})_")
             response = "\n".join(lines)
-            return await self._temporary_detail("最近的知识库页面", response, f"共 {len(pages)} 个页面")
+            return await self._temporary_detail("最近的知识库页面", response, f"共 {len(pages)} 个页面", kind="wiki")
 
         # /wiki add 标题 | 内容
         if args[0] == "add":
+            if not is_bound:
+                return "⚠️ 添加知识库页面需要绑定 Flowy 账号，请先使用 `/bind` 绑定；未绑定时仍可搜索公开知识库"
             raw = " ".join(args[1:])
             if "|" not in raw:
                 return "❌ 用法: `/wiki add 标题 | 内容`\n\n例: `/wiki add Docker常用命令 | docker ps -a 查看所有容器`"
@@ -1766,35 +1775,17 @@ class CommandHandlers:
             page = await wiki_service.create_page(self.db, owner_id=user_id, title=title, content=content)
             return f"✅ 知识库页面已创建\n\n**{page.title}**\n🔒 私密\n\n使用 `/wiki {title}` 搜索"
 
-        # /wiki 关键词 — search
+        # /wiki 关键词 — search. Every public page is searchable, regardless of
+        # whether the reader shares an issue with the page owner. Bound users
+        # additionally see their own and shared-with-them pages.
         keyword = " ".join(args)
-
-        # Get related user IDs: find issues this user is involved with
-        related_user_ids: list[str] = []
-        # Find issues where the user is an assignee
-        from app.models.issue import issue_assignees
-        result = await self.db.execute(
-            select(issue_assignees.c.issue_id).where(
-                issue_assignees.c.user_id == user_id
-            ).limit(20)
-        )
-        issue_ids = [row[0] for row in result.all()]
-        if issue_ids:
-            # Get all assignees of those issues
-            result = await self.db.execute(
-                select(issue_assignees.c.user_id).where(
-                    issue_assignees.c.issue_id.in_(issue_ids)
-                ).distinct()
-            )
-            related_user_ids = [row[0] for row in result.all() if row[0] != user_id]
-
-        # Use fuzzy search
         pages = await wiki_service.fuzzy_search(
-            self.db, keyword, user_id, related_user_ids, limit=10
+            self.db, keyword, user_id, limit=10
         )
 
         if not pages:
-            return f"❌ 未找到与「{keyword}」相关的知识库页面"
+            scope = "" if is_bound else "公开"
+            return f"❌ 未找到与「{keyword}」相关的{scope}知识库页面"
 
         # Convert local wiki file paths to public URLs for inline display
         from app.utils.settings import get_frontend_url
@@ -1818,7 +1809,7 @@ class CommandHandlers:
         if len(pages) == 1:
             p = pages[0]
             content = _make_public_url(p.content or "_暂无内容_")
-            return await self._temporary_detail(p.title, content, p.summary or None)
+            return await self._temporary_detail(p.title, content, p.summary or None, kind="wiki")
 
         # Multiple results: numbered list for user selection
         lines = ["## 📚 知识库搜索结果\n", f"找到 **{len(pages)}** 条与「{keyword}」相关的页面\n"]

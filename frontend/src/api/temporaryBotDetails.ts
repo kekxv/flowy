@@ -4,6 +4,7 @@ export interface PublicBotDetail {
   title: string
   summary: string
   content: string
+  kind?: string
   expires_at: string
   server_time?: string
 }

@@ -18,14 +18,17 @@ from app.schemas.wiki import (
     WikiPageCreate,
     WikiPageResponse,
     WikiPageUpdate,
+    WikiShareCreate,
 )
 from app.services import wiki_service
+from app.services.temporary_bot_detail_service import TemporaryBotDetailService
 from app.services.wechat_work_bot.attachment_names import (
     STORAGE_SUFFIX,
     decode_attachment_name,
     encode_attachment_name,
     normalize_attachment_name,
 )
+from app.utils.settings import get_frontend_url
 
 logger = logging.getLogger("uvicorn")
 
@@ -154,6 +157,42 @@ async def get_wiki_page(
     if not page:
         raise HTTPException(status_code=404, detail="Wiki page not found")
     return _page_to_response(page)
+
+
+@router.post("/{page_id}/share", status_code=status.HTTP_201_CREATED)
+async def create_wiki_share_link(
+    page_id: str,
+    data: WikiShareCreate | None = None,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """Create a temporary read-only share link for a wiki page.
+
+    Uses the same public detail page/link mechanism as the bot, including its
+    24-hour default lifetime and TOC rendering.
+    """
+    page = await wiki_service.get_page_for_user(
+        db, page_id, user.id, is_admin=user.role == "admin"
+    )
+    if not page:
+        raise HTTPException(status_code=404, detail="Wiki page not found")
+
+    expires_in_minutes = data.expires_in_minutes if data else 1440
+    detail, raw_token = await TemporaryBotDetailService().create(
+        db,
+        user.id,
+        page.title,
+        page.summary or "",
+        page.content or "",
+        expires_in_minutes=expires_in_minutes,
+        kind="wiki",
+    )
+    base = (await get_frontend_url(db)).rstrip("/")
+    return {
+        "url": f"{base}/#/public/bot-details/{raw_token}",
+        "expires_at": detail.expires_at,
+        "expires_in_minutes": expires_in_minutes,
+    }
 
 
 @router.put("/{page_id}", response_model=WikiPageResponse)
