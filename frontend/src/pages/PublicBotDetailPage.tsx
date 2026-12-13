@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom'
 import { CheckCircle2, ChevronRight, Clock3, FileText, ListTree, LoaderCircle, X, XCircle } from 'lucide-react'
 import { getPublicBotDetail, type PublicBotDetail } from '../api/temporaryBotDetails'
 import MarkdownContent from '../components/MarkdownContent'
+import ImagePreviewMarkdown from '../components/ImagePreviewMarkdown'
 import { buildHeadingComponents, buildMarkdownOutline } from '../components/MarkdownOutline'
 import IssueListDashboard from '../components/IssueListDashboard'
 import { parseIssueListDashboard } from '../components/IssueListDashboardData'
@@ -68,7 +69,7 @@ function BotDetailContent({ token }: { token: string }) {
                 </li>)}
               </ol>
             </nav>}
-            <article className="bot-detail-card">{parsedDashboard.dashboard ? <IssueListDashboard data={parsedDashboard.dashboard} /> : <MarkdownContent className="bot-detail-prose" components={isWikiShare ? headingComponents : undefined} children={application || '暂无内容'} />}</article>
+            <article className="bot-detail-card">{parsedDashboard.dashboard ? <IssueListDashboard data={parsedDashboard.dashboard} /> : isWikiShare ? <ImagePreviewMarkdown className="bot-detail-prose" components={headingComponents} children={application || '暂无内容'} /> : <MarkdownContent className="bot-detail-prose" children={application || '暂无内容'} />}</article>
             {pages.length > 1 && reportData.length === 0 && <section className="bot-detail-reports"><MarkdownContent className="bot-detail-prose" children={pages.slice(1).join('\n')} /></section>}
             {reportData.length > 0 && <section className="bot-detail-reports"><div className="bot-detail-reports-heading"><div><p className="bot-detail-kicker">REPORTS</p><h2>报告档案 <span>{reportData.length}</span></h2><p>每次验证独立留档，点击卡片查看完整测试过程与报告。</p></div><span>按最新提交在前</span></div><div className="test-report-grid bot-detail-report-grid">{reportData.map((report, index) => <article key={index} className={`test-report-card ${report.failed ? 'failed' : 'passed'}`}><div className="test-report-card-top"><span className={`test-report-card-icon ${report.failed ? 'failed' : ''}`}>{report.failed ? <XCircle size={20} /> : <CheckCircle2 size={20} />}</span><span className={`chip ${report.failed ? 'chip-red' : 'chip-green'}`}>{report.failed ? '测试失败' : '测试成功'}</span></div><div className="test-report-card-title"><h3>{report.heading.replace(/\s*#[0-9a-f]{8}\b/ig, '')}</h3>{index === 0 && <span>最新报告</span>}</div><p className="test-report-card-sequence">第 {reportData.length - index} 份测试报告</p><div className="test-report-card-excerpt"><span>结果摘要</span><p>{report.excerpt || '暂无结果摘要'}</p></div><footer><span>报告 {String(index + 1).padStart(2, '0')}</span><button type="button" onClick={() => setSelectedReport(index)}>查看报告 <ChevronRight size={14} /></button></footer></article>)}</div></section>}
           </div>

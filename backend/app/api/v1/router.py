@@ -9,6 +9,7 @@ from app.api.v1 import (
     health,
     issues,
     labels,
+    mcp,
     milestones,
     notifications,
     settings_api,
@@ -39,6 +40,7 @@ api_router.include_router(wechat_work_bot.router)
 api_router.include_router(wechat_work_bot.public_router)
 api_router.include_router(bot_attachments.router)
 api_router.include_router(wiki.router)
+api_router.include_router(mcp.router)
 api_router.include_router(software.router)
 
 api_router.include_router(temporary_issue_links.router)

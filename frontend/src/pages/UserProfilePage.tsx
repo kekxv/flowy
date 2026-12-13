@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Globe, Code2, Key, Trash2, CheckCircle2, XCircle, ExternalLink, RefreshCw, X } from "lucide-react";
+import { Globe, Code2, Key, Trash2, CheckCircle2, XCircle, ExternalLink, RefreshCw, X, Copy } from "lucide-react";
 import { listConnections, connectViaPat, deleteConnection, testConnection, type ConnectionData } from "../api/connections";
 import { useAuthStore } from "../store/authStore";
 import api from "../api/client";
@@ -26,6 +26,12 @@ export default function UserProfilePage() {
   const [showEdit, setShowEdit] = useState(false);
   const [pwdForm, setPwdForm] = useState({old_password:"", new_password:""});
   const [showPwd, setShowPwd] = useState(false);
+  const [mcpTokens, setMcpTokens] = useState<any[]>([]);
+  const [mcpTokenName, setMcpTokenName] = useState("");
+  const [newMcpToken, setNewMcpToken] = useState("");
+  const [mcpLoading, setMcpLoading] = useState(false);
+  const [mcpError, setMcpError] = useState("");
+  const [mcpCopyStatus, setMcpCopyStatus] = useState("");
 
   const fetch = useCallback(async () => {
     const [c, oc] = await Promise.all([
@@ -35,6 +41,44 @@ export default function UserProfilePage() {
     setConns(c); setOauthConfig(oc.data); setLoading(false);
   }, []);
   useEffect(()=>{fetch();},[fetch]);
+  const fetchMcpTokens = useCallback(async () => {
+    try { const response = await api.get("/mcp/tokens"); setMcpTokens(response.data); } catch { setMcpTokens([]); }
+  }, []);
+  useEffect(()=>{ void fetchMcpTokens(); },[fetchMcpTokens]);
+
+  const createMcpToken = async (event: React.FormEvent) => {
+    event.preventDefault(); setMcpError(""); setMcpLoading(true);
+    try {
+      const response = await api.post("/mcp/tokens", { name: mcpTokenName });
+      setNewMcpToken(response.data.token); setMcpTokenName(""); await fetchMcpTokens();
+    } catch (error: any) { setMcpError(error?.response?.data?.detail || "Token creation failed"); }
+    finally { setMcpLoading(false); }
+  };
+  const revokeMcpToken = async (id: string) => {
+    if (!confirm(t("common.confirm", "确定") + "?")) return;
+    try { await api.delete(`/mcp/tokens/${id}`); await fetchMcpTokens(); }
+    catch (error: any) { setMcpError(error?.response?.data?.detail || "Token revocation failed"); }
+  };
+  const copyMcpConfig = async () => {
+    if (!newMcpToken) return;
+    const url = new URL(`${import.meta.env.BASE_URL}api/v1/mcp`, window.location.href).href;
+    const config = JSON.stringify({
+      mcpServers: {
+        flowy: {
+          type: "http",
+          url,
+          headers: { Authorization: `Bearer ${newMcpToken}` },
+        },
+      },
+    }, null, 2);
+    try {
+      await navigator.clipboard.writeText(config);
+      setMcpCopyStatus(t("mcp_tokens.config_copied", "配置已复制"));
+      window.setTimeout(() => setMcpCopyStatus(""), 1800);
+    } catch {
+      setMcpError(t("mcp_tokens.copy_failed", "复制失败，请手动复制配置"));
+    }
+  };
 
   // Check which providers have OAuth configured
   const hasOAuth = (p:string) => !!(oauthConfig[`${p}_client_id`]);
@@ -102,6 +146,33 @@ export default function UserProfilePage() {
           </p>
         </div>
       </div>
+
+      <section className="panel overflow-hidden">
+        <div className="border-b border-[var(--border-light)] px-5 py-3.5">
+          <h2 className="panel-title"><Key size={14}/>{t("mcp_tokens.title", "AI / MCP 访问令牌")}</h2>
+          <p className="mt-1 text-[11px] text-[var(--text-muted)]">{t("mcp_tokens.hint", "只读访问 wiki、问题和需求；创建后令牌仅显示一次。")}</p>
+        </div>
+        <form onSubmit={createMcpToken} className="flex flex-wrap gap-2 border-b border-[var(--border-light)] px-5 py-3">
+          <input aria-label={t("mcp_tokens.name", "令牌名称")} required maxLength={100} value={mcpTokenName} onChange={event=>setMcpTokenName(event.target.value)} placeholder={t("mcp_tokens.name_placeholder", "例如：我的 AI 助手")} className="input min-w-0 flex-1 text-xs" />
+          <button type="submit" disabled={mcpLoading} className="btn btn-primary btn-sm">{t("mcp_tokens.create", "生成令牌")}</button>
+        </form>
+        {newMcpToken && <div className="space-y-2 border-b border-[var(--border-light)] bg-amber-50/70 px-5 py-3">
+          <p className="text-[11px] font-medium text-amber-800">{t("mcp_tokens.once", "请立即复制并保存，此令牌之后无法再次查看。")}</p>
+          <div className="flex gap-2"><input readOnly value={newMcpToken} className="input min-w-0 flex-1 font-mono text-xs"/><button type="button" className="btn btn-outline btn-sm" onClick={()=>void navigator.clipboard.writeText(newMcpToken)}><Copy size={13}/>{t("common.copy", "复制")}</button></div>
+          <div className="flex items-center justify-between gap-2"><p className="text-[10px] text-amber-800">{t("mcp_tokens.endpoint", "MCP endpoint")}: <code>{new URL(`${import.meta.env.BASE_URL}api/v1/mcp`, window.location.href).href}</code></p><button type="button" className="btn btn-outline btn-sm shrink-0" onClick={()=>void copyMcpConfig()}><Copy size={13}/>{t("mcp_tokens.copy_config", "复制客户端配置")}</button></div>
+          <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-white/80 p-3 font-mono text-[10px] text-amber-950">{JSON.stringify({ mcpServers: { flowy: { type: "http", url: new URL(`${import.meta.env.BASE_URL}api/v1/mcp`, window.location.href).href, headers: { Authorization: `Bearer ${newMcpToken}` } } } }, null, 2)}</pre>
+          {mcpCopyStatus && <p role="status" className="text-[10px] text-green-700">{mcpCopyStatus}</p>}
+          <div className="space-y-1 text-[10px] text-amber-900"><p className="font-semibold">{t("mcp_tokens.tools", "可用工具")}</p><p><code>search_wiki</code> / <code>list_wiki</code> / <code>read_wiki</code> — {t("mcp_tokens.wiki_tools", "搜索、列出并读取可见的 wiki 页面")}</p><p><code>search_issues</code> — {t("mcp_tokens.issue_tools", "搜索问题；设置 issue_type=feature 可筛选需求")}</p><p><code>read_issue</code> — {t("mcp_tokens.read_issue_tool", "按 ID 查看问题或需求")}</p></div>
+        </div>}
+        {mcpError && <p role="alert" className="px-5 pt-3 text-xs text-red-600">{mcpError}</p>}
+        <div className="divide-y divide-[var(--border-light)]">
+          {mcpTokens.map(token => <div key={token.id} className="flex items-center justify-between gap-3 px-5 py-3">
+            <div className="min-w-0"><p className="truncate text-xs font-medium">{token.name} <code className="ml-1 text-[10px] text-[var(--text-muted)]">{token.prefix}…</code></p><p className="mt-1 text-[10px] text-[var(--text-muted)]">{token.revoked_at ? t("mcp_tokens.revoked", "已撤销") : `${t("mcp_tokens.created", "创建于")} ${new Date(token.created_at).toLocaleString()}`}{token.last_used_at && !token.revoked_at ? ` · ${t("mcp_tokens.last_used", "上次使用")} ${new Date(token.last_used_at).toLocaleString()}` : ""}</p></div>
+            {!token.revoked_at && <button type="button" onClick={()=>void revokeMcpToken(token.id)} aria-label={`${t("mcp_tokens.revoke", "撤销令牌")} ${token.name}`} className="btn btn-ghost btn-sm text-red-600"><Trash2 size={13}/>{t("mcp_tokens.revoke", "撤销")}</button>}
+          </div>)}
+          {mcpTokens.length === 0 && <p className="px-5 py-4 text-xs text-[var(--text-muted)]">{t("mcp_tokens.empty", "尚未创建访问令牌")}</p>}
+        </div>
+      </section>
 
       {/* Profile Edit */}
       <div className="panel overflow-hidden">

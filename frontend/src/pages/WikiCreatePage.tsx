@@ -1,8 +1,9 @@
 import { useState, useRef, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router-dom";
-import { ArrowLeft, Save, Globe, Lock, Image, Paperclip, Eye, Edit3, FileText, Sparkles, X } from "lucide-react";
+import { ArrowLeft, Save, Globe, Lock, Image, Paperclip, Eye, Edit3, FileText, Sparkles, X, Smartphone } from "lucide-react";
 import MarkdownContent from "../components/MarkdownContent";
+import WikiLivePreview from "../components/wiki/WikiLivePreview";
 import Segmented from "../components/ui/Segmented";
 import { createWikiPage, uploadWikiFile, getWikiUploadLimit } from "../api/wiki";
 
@@ -124,6 +125,7 @@ export default function WikiCreatePage() {
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [preview, setPreview] = useState(false);
+  const [livePreviewOpen, setLivePreviewOpen] = useState(true);
   const [uploadLimitMb, setUploadLimitMb] = useState(DEFAULT_LIMIT_MB);
   const [template, setTemplate] = useState("blank");
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -319,6 +321,15 @@ export default function WikiCreatePage() {
                 {t("wiki.max_size", `Max {{mb}}MB`, { mb: uploadLimitMb })}
               </span>
               <div className="ml-2">
+                <button
+                  type="button"
+                  aria-pressed={livePreviewOpen}
+                  onClick={() => setLivePreviewOpen(open => !open)}
+                  className={`mr-2 inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-[11px] transition-colors ${livePreviewOpen ? "bg-[var(--primary-light)] text-[var(--primary)]" : "text-[var(--text-muted)] hover:bg-[var(--bg-hover)]"}`}
+                  title={t("wiki.live_preview", "手机实时预览")}
+                >
+                  <Smartphone size={13} />{t("wiki.live_preview", "手机预览")}
+                </button>
                 <Segmented
                   ariaLabel={t("wiki.preview_mode", "Preview")}
                   value={preview ? "preview" : "edit"}
@@ -417,6 +428,7 @@ export default function WikiCreatePage() {
           </div>
         </div>
       </div>
+      {livePreviewOpen && <WikiLivePreview title={title} summary={summary} content={content} onClose={() => setLivePreviewOpen(false)} />}
     </div>
   );
 }

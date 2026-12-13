@@ -149,7 +149,7 @@ async def get_visible_pages(
         tokens = tokenize(q)
         if not tokens:
             return [], 0
-        search_filter = _searchable_wiki_metadata_filter(tokens)
+        search_filter = _searchable_wiki_page_filter(tokens)
         query = query.where(search_filter)
         count_query = count_query.where(search_filter)
 
@@ -160,7 +160,7 @@ async def get_visible_pages(
     pages = list(result.scalars().all())
     if q and q.strip():
         pages.sort(
-            key=lambda page: (_relevance_score(page, tokens, q), page.weight, _sort_key(page.updated_at)),
+            key=lambda page: (_web_relevance_score(page, tokens, q), page.weight, _sort_key(page.updated_at)),
             reverse=True,
         )
     elif sort == "title":
@@ -416,6 +416,14 @@ def _searchable_wiki_metadata_filter(tokens: list[str]):
     ])
 
 
+def _searchable_wiki_page_filter(tokens: list[str]):
+    """Build the web UI predicate, including page body text."""
+    return or_(
+        _searchable_wiki_metadata_filter(tokens),
+        *[WikiPage.content.ilike(f"%{token}%") for token in tokens],
+    )
+
+
 def _relevance_score(page: WikiPage, tokens: list[str], exact_keyword: str = "") -> int:
     """Calculate relevance score for a wiki page against search tokens.
 
@@ -451,6 +459,16 @@ def _relevance_score(page: WikiPage, tokens: list[str], exact_keyword: str = "")
 
     # Weight bonus acts as a final tie-breaker without overpowering field matches.
     score += page.weight
+    return score
+
+
+def _web_relevance_score(page: WikiPage, tokens: list[str], exact_keyword: str = "") -> int:
+    """Rank UI results with body matches below curated page metadata."""
+    score = _relevance_score(page, tokens, exact_keyword)
+    content_lower = (page.content or "").lower()
+    for token in tokens:
+        if token.lower() in content_lower:
+            score += 1 if len(token) > 1 else 0
     return score
 
 

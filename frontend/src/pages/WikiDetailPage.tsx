@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useParams, useNavigate, useLocation } from "react-router-dom";
-import MarkdownContent from "../components/MarkdownContent";
+import ImagePreviewMarkdown from "../components/ImagePreviewMarkdown";
+import WikiLivePreview from "../components/wiki/WikiLivePreview";
 import Segmented from "../components/ui/Segmented";
 import EmptyState from "../components/ui/EmptyState";
 import {
@@ -26,6 +27,7 @@ import {
   FileText,
   Share2,
   Link2,
+  Smartphone,
 } from "lucide-react";
 import {
   getWikiPage,
@@ -73,6 +75,7 @@ export default function WikiDetailPage() {
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [preview, setPreview] = useState(false);
+  const [livePreviewOpen, setLivePreviewOpen] = useState(true);
   const [uploadLimitMb, setUploadLimitMb] = useState(5);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
@@ -702,6 +705,15 @@ export default function WikiDetailPage() {
                       {t("wiki.max_size", `Max {{mb}}MB`, { mb: uploadLimitMb })}
                     </span>
                     <div className="ml-2">
+                      <button
+                        type="button"
+                        aria-pressed={livePreviewOpen}
+                        onClick={() => setLivePreviewOpen(open => !open)}
+                        className={`mr-2 inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-[11px] transition-colors ${livePreviewOpen ? "bg-[var(--primary-light)] text-[var(--primary)]" : "text-[var(--text-muted)] hover:bg-[var(--bg-hover)]"}`}
+                        title={t("wiki.live_preview", "手机实时预览")}
+                      >
+                        <Smartphone size={13} />{t("wiki.live_preview", "手机预览")}
+                      </button>
                       <Segmented
                         ariaLabel={t("wiki.preview_mode", "Preview")}
                         value={preview ? "preview" : "edit"}
@@ -716,7 +728,7 @@ export default function WikiDetailPage() {
                   {preview ? (
                     <div className="prose prose-sm min-h-[400px] max-w-none bg-[var(--bg-card)] p-4 text-[14px] leading-relaxed text-[var(--text-secondary)]">
                       {content ? (
-                        <MarkdownContent>{content}</MarkdownContent>
+                        <ImagePreviewMarkdown>{content}</ImagePreviewMarkdown>
                       ) : (
                         <p className="italic text-[var(--text-muted)]">{t("wiki.no_content_preview", "No content to preview")}</p>
                       )}
@@ -798,12 +810,12 @@ export default function WikiDetailPage() {
                     {t("wiki.overview", "概要")}
                   </p>
                   <div className="prose prose-sm max-w-none text-[13.5px] leading-relaxed text-[var(--text-secondary)]">
-                    <MarkdownContent>{page.summary}</MarkdownContent>
+                    <ImagePreviewMarkdown>{page.summary}</ImagePreviewMarkdown>
                   </div>
                 </div>
               )}
               <div className="prose prose-sm max-w-[74ch] text-[14px] leading-relaxed text-[var(--text-secondary)]">
-                <MarkdownContent components={headingComponents}>{page.content || t("wiki.empty_content", "No content")}</MarkdownContent>
+                <ImagePreviewMarkdown components={headingComponents}>{page.content || t("wiki.empty_content", "No content")}</ImagePreviewMarkdown>
               </div>
               <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-light)] pt-3 text-[11px] text-[var(--text-faint)]">
                 <span className="inline-flex items-center gap-1.5">
@@ -931,6 +943,7 @@ export default function WikiDetailPage() {
         </div>
       )}
 
+      {editing && livePreviewOpen && <WikiLivePreview title={title} summary={summary} content={content} onClose={() => setLivePreviewOpen(false)} />}
     </div>
   );
 }

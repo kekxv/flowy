@@ -190,7 +190,7 @@ export default function WikiListPage() {
               value={searchInput}
               onChange={e => onSearchChange(e.target.value)}
               onKeyDown={e => { if (e.key === "Enter") { if (debounceRef.current) clearTimeout(debounceRef.current); updateQuery({ q: searchInput.trim(), page: "" }); } }}
-              placeholder={t("wiki.search_placeholder", "搜索标题、标签或概要…")}
+              placeholder={t("wiki.search_placeholder", "搜索标题、标签、概要或正文…")}
               className="h-8 w-full rounded-[7px] border border-transparent bg-[var(--bg-muted)] pl-9 pr-9 text-[12.5px] text-[var(--text)] outline-none transition-all placeholder:text-[var(--text-faint)] focus:border-[var(--primary)] focus:bg-white focus:shadow-[0_0_0_3px_rgba(37,99,235,.08)]"
             />
             {searchInput && (

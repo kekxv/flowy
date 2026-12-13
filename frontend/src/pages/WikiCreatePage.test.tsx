@@ -31,6 +31,25 @@ it("provides a Markdown summary input", () => {
   expect(screen.getByLabelText("Summary (Markdown)")).toBeInTheDocument()
 })
 
+it("keeps a phone-sized preview in sync with the wiki editor", () => {
+  wikiMocks.getWikiUploadLimit.mockResolvedValue({ limit: 5 * 1024 * 1024, limit_mb: 5 })
+  render(<MemoryRouter><WikiCreatePage /></MemoryRouter>)
+
+  fireEvent.change(screen.getByPlaceholderText("Enter page title..."), { target: { value: "Phone preview" } })
+  fireEvent.change(screen.getByLabelText("Summary (Markdown)"), { target: { value: "A short summary" } })
+  fireEvent.change(screen.getByPlaceholderText("Write your content in Markdown..."), { target: { value: "## Live content" } })
+
+  const preview = screen.getByRole("complementary", { name: "手机页面实时预览" })
+  expect(preview).toHaveTextContent("Phone preview")
+  expect(preview).toHaveTextContent("A short summary")
+  expect(preview).toHaveTextContent("Live content")
+
+  const header = preview.querySelector("header")!
+  fireEvent.pointerDown(header, { pointerId: 1, clientX: 10, clientY: 10 })
+  fireEvent.pointerMove(header, { pointerId: 1, clientX: 110, clientY: 130 })
+  expect(preview).toHaveStyle({ left: "100px", top: "120px" })
+})
+
 it("returns to the filtered wiki list when canceling creation", () => {
   function WikiListLocation() { return <p>{useLocation().search}</p> }
   wikiMocks.getWikiUploadLimit.mockResolvedValue({ limit: 5 * 1024 * 1024, limit_mb: 5 })

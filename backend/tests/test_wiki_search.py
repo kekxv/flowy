@@ -234,12 +234,21 @@ class TestFuzzySearch:
         assert [page.title for page in result] == ["Deployment runbook"]
 
     @pytest.mark.asyncio
-    async def test_web_search_excludes_content_only_matches(self, db_session: AsyncSession):
+    async def test_web_search_includes_content_only_matches(self, db_session: AsyncSession):
         user = await _create_user(db_session, id="web-search-user", username="web-search", email="web-search@example.com")
         await _create_wiki_page(db_session, user.id, "Release notes", content="Docker migration instructions")
         pages, total = await wiki_service.get_visible_pages(db_session, user.id, q="Docker")
-        assert pages == []
-        assert total == 0
+        assert [page.title for page in pages] == ["Release notes"]
+        assert total == 1
+
+    @pytest.mark.asyncio
+    async def test_web_search_ranks_metadata_before_content_matches(self, db_session: AsyncSession):
+        user = await _create_user(db_session, id="web-content-ranking", username="web-content-ranking", email="web-content-ranking@example.com")
+        await _create_wiki_page(db_session, user.id, "Body match", content="Docker migration instructions")
+        await _create_wiki_page(db_session, user.id, "Summary match", summary="Docker migration instructions")
+        pages, total = await wiki_service.get_visible_pages(db_session, user.id, q="Docker")
+        assert total == 2
+        assert [page.title for page in pages] == ["Summary match", "Body match"]
 
     @pytest.mark.asyncio
     async def test_web_search_returns_summary_only_matches(self, db_session: AsyncSession):

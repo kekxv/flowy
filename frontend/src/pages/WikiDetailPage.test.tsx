@@ -58,6 +58,7 @@ describe("WikiDetailPage", () => {
     const editButton = await screen.findByRole("button", { name: "Edit" })
     fireEvent.click(editButton)
     expect(screen.getByRole("button", { name: "Save" })).toBeInTheDocument()
+    expect(screen.getByRole("complementary", { name: "手机页面实时预览" })).toBeInTheDocument()
   })
 
   it("deletes a page owned by another user when an administrator confirms", async () => {
