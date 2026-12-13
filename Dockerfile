@@ -1,12 +1,12 @@
 # === Stage 1: Backend dependencies ===
-FROM python:3.11-slim AS backend-deps
+FROM python:3.15-slim AS backend-deps
 WORKDIR /app
 RUN pip install uv --no-cache-dir
 COPY backend/pyproject.toml backend/uv.lock ./
 RUN uv sync --no-dev --frozen
 
 # === Stage 2: Frontend dependencies ===
-FROM node:22-alpine AS frontend-deps
+FROM node:24-alpine AS frontend-deps
 WORKDIR /app
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
@@ -17,7 +17,7 @@ COPY frontend/ .
 RUN npm run build
 
 # === Stage 4: Final runtime ===
-FROM python:3.11-slim
+FROM python:3.15-slim
 WORKDIR /app
 
 # Copy backend venv

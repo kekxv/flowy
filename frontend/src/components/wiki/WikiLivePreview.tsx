@@ -69,7 +69,7 @@ export default function WikiLivePreview({ title, summary, content, onClose }: Wi
       <div className="wiki-phone-frame">
         <div className="wiki-phone-notch" aria-hidden="true" />
         <div className="wiki-phone-screen">
-          <div className="wiki-phone-status"><span>9:41</span><span>●●●　▰</span></div>
+          <div className="wiki-phone-status"><span>9:41</span><span>●●● ▰</span></div>
           <div className="wiki-phone-brand">FLOWY <span>{t("wiki.title", "知识库")}</span></div>
           <article className="wiki-phone-content">
             <h1>{title.trim() || t("wiki.page_title_placeholder", "页面标题")}</h1>
