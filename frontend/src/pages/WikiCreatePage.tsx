@@ -201,7 +201,7 @@ export default function WikiCreatePage() {
   };
 
   return (
-    <div className="page-enter mx-auto max-w-4xl space-y-3">
+    <div className={`page-enter wiki-editor-layout mx-auto max-w-4xl space-y-3 ${livePreviewOpen ? "wiki-has-live-preview" : ""}`}>
       {/* Header */}
       <div className="flex flex-wrap items-center gap-2">
         <button onClick={() => navigate(returnTo)} className="btn btn-ghost btn-sm">

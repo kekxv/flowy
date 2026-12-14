@@ -393,7 +393,7 @@ export default function WikiDetailPage() {
   const tagList = (page.tags || "").split(",").map(tag => tag.trim()).filter(Boolean);
 
   return (
-    <div className="page-enter mx-auto max-w-6xl space-y-3">
+    <div className={`page-enter wiki-editor-layout mx-auto max-w-6xl space-y-3 ${editing && livePreviewOpen ? "wiki-has-live-preview" : ""}`}>
       {/* Breadcrumb + actions (sticky while editing so Save stays reachable) */}
       <div className={`flex flex-wrap items-center gap-2 ${editing
         ? "sticky top-0 z-20 -mx-1 rounded-[8px] bg-[var(--bg)]/90 px-1 py-1.5 backdrop-blur"
