@@ -161,8 +161,9 @@ class CommandParser:
         raw_args = parts[1] if len(parts) > 1 else ""
         args = raw_args.split() if raw_args else []
 
-        # Handle multi-line content: first line is args, rest is body/description
-        if "\n" in raw_args:
+        # /file accepts query terms on every line. Only commands with a body
+        # should move subsequent lines out of the argument list.
+        if "\n" in raw_args and canonical != "file":
             lines = raw_args.split("\n", 1)
             args = lines[0].split()
             quote_context["multiline_body"] = lines[1].strip()
