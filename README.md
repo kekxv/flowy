@@ -24,6 +24,8 @@
 
 点击「生成报告」可选择里程碑、周排期汇报/里程碑交付报告/逾期与超支风险清单模板、日期范围及中英文。报告按计划日期与范围的交集统计，没有完整日期的任务单列为未排期。报告即时生成，不保存历史快照；生成后可编辑正文、预览 Markdown、复制或下载 `.md` 文件。
 
+界面示例：[甘特图排期](docs/screenshots/project-scheduling-gantt.png)、[模板报告](docs/screenshots/project-scheduling-report.png)。[实施验证记录](docs/superpowers/validation/2026-12-15-project-scheduling-gantt.md)包含测试结果和已知完善项。
+
 ## 注册策略
 
 系统采用**首次开放注册**策略：
