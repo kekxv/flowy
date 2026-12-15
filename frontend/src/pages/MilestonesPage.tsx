@@ -65,7 +65,7 @@ export default function MilestonesPage() {
   };
 
   return (
-    <div className="page-enter">
+    <div className={`page-enter milestones-page ${view === "gantt" ? "milestones-page--gantt" : ""}`}>
       {toast && <div role="status" className="fixed left-1/2 top-4 z-50 -translate-x-1/2 rounded-[8px] border border-red-100 bg-red-50 px-3 py-2 text-[12px] text-red-600 shadow-sm">{toast}</div>}
 
       <PageHeader
@@ -84,7 +84,7 @@ export default function MilestonesPage() {
               ]}
             />
             {view === "gantt" && <button disabled={!filtered.length} onClick={() => setShowReport(true)} className="btn btn-outline btn-sm">{t("schedule_report.open", "查看报告")}</button>}
-            <button onClick={() => setShowForm(!showForm)} className="btn btn-primary btn-sm"><Plus size={14} />{t("milestone.new_milestone")}</button>
+            <button onClick={() => setShowForm(!showForm)} aria-label={t("milestone.new_milestone")} className="btn btn-primary btn-sm milestone-new-button"><Plus size={14} /><span className="milestone-new-label">{t("milestone.new_milestone")}</span></button>
           </>
         }
       />

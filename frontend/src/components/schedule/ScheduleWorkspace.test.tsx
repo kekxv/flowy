@@ -24,6 +24,13 @@ it('loads only one paged milestone and resets page on people or milestone filter
  fireEvent.change(screen.getByLabelText('排期里程碑'), { target: { value: 'n' } })
  await waitFor(() => expect(mocks.get).toHaveBeenLastCalledWith('/milestones/n/schedule', { params: expect.objectContaining({ page: 1, assignee_id: '' }) }))
 })
+it('lets mobile users expand the secondary schedule filters', async () => {
+ render(<MemoryRouter><ScheduleWorkspace milestones={milestones} /></MemoryRouter>)
+ const toggle = screen.getByRole('button', { name: '更多筛选' })
+ expect(toggle).toHaveAttribute('aria-expanded', 'false')
+ fireEvent.click(toggle)
+ expect(screen.getByRole('button', { name: '收起筛选' })).toHaveAttribute('aria-expanded', 'true')
+})
 it('reorders the whole queue and then reloads the bounded page', async () => {
  render(<MemoryRouter><ScheduleWorkspace milestones={milestones} /></MemoryRouter>)
  await screen.findAllByText('Shared task')

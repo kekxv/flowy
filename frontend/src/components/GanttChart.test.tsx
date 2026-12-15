@@ -29,7 +29,7 @@ it('saves planned dates and estimate from the row editor', async () => {
 })
 it('marks undated issues unscheduled and never draws a fabricated plan bar', () => {
  const { container } = render(<MemoryRouter><GanttChart milestones={[{ id: 'm', name: 'Release', issues: [{ ...issue, start_date: null, due_date: null, can_edit: false }] }]} /></MemoryRouter>)
- expect(screen.getByText('未排期')).toBeInTheDocument()
+ expect(screen.getAllByText('未排期').length).toBeGreaterThan(0)
  expect(container.querySelector('[data-testid="issue-bar-a"]')).not.toBeInTheDocument()
  expect(container.innerHTML).not.toContain('NaN')
 })
