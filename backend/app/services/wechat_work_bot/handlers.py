@@ -140,22 +140,26 @@ class CommandHandlers:
 
         # Quick markers that suggest the text is already Markdown.
         _md_patterns = (
-            r'**', r'__',      # bold
-            r'* ', r'- ',       # unordered list
-            r'# ', r'## ',      # headings
-            r'[',               # links / images
-            r'|',               # tables
-            r'```',             # code fences
-            r'> ',              # block quotes
+            r"**",
+            r"__",  # bold
+            r"* ",
+            r"- ",  # unordered list
+            r"# ",
+            r"## ",  # headings
+            r"[",  # links / images
+            r"|",  # tables
+            r"```",  # code fences
+            r"> ",  # block quotes
         )
         if any(p in text for p in _md_patterns):
             return text
 
         # Plain text: double up single newlines for Markdown paragraphs.
         import re
+
         # Normalize: collapse 3+ newlines, then double single newlines.
-        text = re.sub(r'\n{3,}', '\n\n', text)
-        text = text.replace('\n', '\n\n')
+        text = re.sub(r"\n{3,}", "\n\n", text)
+        text = text.replace("\n", "\n\n")
         return text
 
     async def _get_assigned_issue_ids(self) -> list[str] | None:
@@ -181,6 +185,7 @@ class CommandHandlers:
             return None
 
         from sqlalchemy import or_
+
         query = select(issue_assignees.c.issue_id).where(or_(*conditions))
         result = await self.db.execute(query)
         return [row[0] for row in result.all()]
@@ -291,9 +296,8 @@ class CommandHandlers:
         base_filter = Issue.status != "cancelled"
         if not show_all:
             # Include open/in_progress (no time limit) + recent resolved/closed
-            time_filter = (
-                (Issue.status.in_(["open", "proposed", "in_progress", "accepted"])) |
-                (Issue.updated_at >= cutoff_date)
+            time_filter = (Issue.status.in_(["open", "proposed", "in_progress", "accepted"])) | (
+                Issue.updated_at >= cutoff_date
             )
             base_filter = base_filter & time_filter
 
@@ -308,12 +312,21 @@ class CommandHandlers:
         assigned_set_local = assigned_set
 
         status_text = {
-            "open": "[待处理]", "proposed": "[提议]", "in_progress": "[进行中]",
-            "accepted": "[已接受]", "resolved": "[已解决]", "closed": "[已关闭]",
-            "cancelled": "[已取消]", "rejected": "[已拒绝]",
+            "open": "[待处理]",
+            "proposed": "[提议]",
+            "in_progress": "[进行中]",
+            "accepted": "[已接受]",
+            "resolved": "[已解决]",
+            "closed": "[已关闭]",
+            "cancelled": "[已取消]",
+            "rejected": "[已拒绝]",
         }
         priority_text = {
-            "critical": "🔴紧急", "high": "🟠高", "medium": "中", "low": "低", "trivial": "⚪无关紧要",
+            "critical": "🔴紧急",
+            "high": "🟠高",
+            "medium": "中",
+            "low": "低",
+            "trivial": "⚪无关紧要",
         }
 
         def _resolve_end(issue) -> dt:
@@ -385,10 +398,22 @@ class CommandHandlers:
 
         response = "\n".join(lines).rstrip()
         status_labels = {
-            "open": "待处理", "in_progress": "进行中", "proposed": "待审核", "accepted": "已接受",
-            "resolved": "已解决", "closed": "已关闭", "cancelled": "已取消", "rejected": "已拒绝",
+            "open": "待处理",
+            "in_progress": "进行中",
+            "proposed": "待审核",
+            "accepted": "已接受",
+            "resolved": "已解决",
+            "closed": "已关闭",
+            "cancelled": "已取消",
+            "rejected": "已拒绝",
         }
-        priority_labels = {"critical": "紧急", "high": "高", "medium": "中", "low": "低", "trivial": "无关紧要"}
+        priority_labels = {
+            "critical": "紧急",
+            "high": "高",
+            "medium": "中",
+            "low": "低",
+            "trivial": "无关紧要",
+        }
         type_labels = {"bug": "问题", "feature": "需求"}
         status_counts: dict[str, int] = {}
         priority_counts: dict[str, int] = {}
@@ -397,7 +422,8 @@ class CommandHandlers:
         # Charts cover every match; only the message and detail rows are capped.
         totals = await self.db.execute(
             select(Issue.status, Issue.priority, Issue.issue_type, func.count(Issue.id))
-            .where(base_filter).group_by(Issue.status, Issue.priority, Issue.issue_type)
+            .where(base_filter)
+            .group_by(Issue.status, Issue.priority, Issue.issue_type)
         )
         for status, priority, issue_type, count in totals.all():
             status_counts[status] = status_counts.get(status, 0) + count
@@ -418,17 +444,22 @@ class CommandHandlers:
             issue_type = issue.issue_type or "bug"
             created = dt.fromisoformat(issue.created_at[:19])
             end = _resolve_end(issue)
-            dashboard_issues.append({
-                "title": issue.title,
-                "status": issue.status,
-                "priority": issue.priority,
-                "issue_type": issue_type,
-                "created_at": issue.created_at,
-                "updated_at": issue.updated_at,
-                "duration_seconds": max(0, int((end - created).total_seconds())),
-            })
+            dashboard_issues.append(
+                {
+                    "title": issue.title,
+                    "status": issue.status,
+                    "priority": issue.priority,
+                    "issue_type": issue_type,
+                    "created_at": issue.created_at,
+                    "updated_at": issue.updated_at,
+                    "duration_seconds": max(0, int((end - created).total_seconds())),
+                }
+            )
         activity = [
-            {"date": (today - timedelta(days=offset)).isoformat(), "count": activity_counts.get((today - timedelta(days=offset)).isoformat(), 0)}
+            {
+                "date": (today - timedelta(days=offset)).isoformat(),
+                "count": activity_counts.get((today - timedelta(days=offset)).isoformat(), 0),
+            }
             for offset in range(29, -1, -1)
         ]
         dashboard = {
@@ -436,18 +467,31 @@ class CommandHandlers:
             "scope": scope,
             "total": total,
             "shown": len(dashboard_issues),
-            "statuses": [{"key": key, "label": status_labels.get(key, key), "count": count} for key, count in status_counts.items()],
-            "priorities": [{"key": key, "label": priority_labels.get(key, key), "count": count} for key, count in priority_counts.items()],
-            "types": [{"key": key, "label": type_labels.get(key, key), "count": count} for key, count in type_counts.items()],
+            "statuses": [
+                {"key": key, "label": status_labels.get(key, key), "count": count}
+                for key, count in status_counts.items()
+            ],
+            "priorities": [
+                {"key": key, "label": priority_labels.get(key, key), "count": count}
+                for key, count in priority_counts.items()
+            ],
+            "types": [
+                {"key": key, "label": type_labels.get(key, key), "count": count}
+                for key, count in type_counts.items()
+            ],
             "activity": activity,
             "issues": dashboard_issues,
         }
         marker = f"<!-- flowy-dashboard:{json.dumps(dashboard, ensure_ascii=False)} -->"
         detail_content = f"{marker}\n\n{response}"
-        detail_reply = await self._temporary_detail("问题列表", detail_content, f"共 {total} 个问题，范围：{scope}")
+        detail_reply = await self._temporary_detail(
+            "问题列表", detail_content, f"共 {total} 个问题，范围：{scope}"
+        )
         overview = response
         if len(overview) > 1800:
-            overview = overview[:1800].rsplit("\n", 1)[0].rstrip() + "\n\n> 其余问题和图表请点击详情查看"
+            overview = (
+                overview[:1800].rsplit("\n", 1)[0].rstrip() + "\n\n> 其余问题和图表请点击详情查看"
+            )
         return f"{overview}\n\n{detail_reply}"
 
     async def handle_view(self, args: list[str], quote: dict, frame: dict = None) -> str:
@@ -461,23 +505,38 @@ class CommandHandlers:
         issue = resolved
         type_name = "需求" if issue.issue_type == "feature" else "Bug"
         status_names = {
-            "open": "待处理", "proposed": "提议", "in_progress": "进行中",
-            "accepted": "已接受", "resolved": "已解决", "closed": "已关闭",
-            "cancelled": "已取消", "rejected": "已拒绝",
+            "open": "待处理",
+            "proposed": "提议",
+            "in_progress": "进行中",
+            "accepted": "已接受",
+            "resolved": "已解决",
+            "closed": "已关闭",
+            "cancelled": "已取消",
+            "rejected": "已拒绝",
         }
-        priority_names = {"critical": "紧急", "high": "高", "medium": "中", "low": "低", "trivial": "低"}
-        content = "\n".join([
-            f"## {type_name} #{issue.id[:8]}",
-            f"- 状态：{status_names.get(issue.status, issue.status)}",
-            f"- 优先级：{priority_names.get(issue.priority, issue.priority)}",
-            f"- 报告人：{issue.reporter.display_name if issue.reporter else '未知'}",
-            f"- 创建时间：{issue.created_at[:19]}",
-            "",
-            "## 描述",
-            issue.description or "暂无描述",
-        ])
+        priority_names = {
+            "critical": "紧急",
+            "high": "高",
+            "medium": "中",
+            "low": "低",
+            "trivial": "低",
+        }
+        content = "\n".join(
+            [
+                f"## {type_name} #{issue.id[:8]}",
+                f"- 状态：{status_names.get(issue.status, issue.status)}",
+                f"- 优先级：{priority_names.get(issue.priority, issue.priority)}",
+                f"- 报告人：{issue.reporter.display_name if issue.reporter else '未知'}",
+                f"- 创建时间：{issue.created_at[:19]}",
+                "",
+                "## 描述",
+                issue.description or "暂无描述",
+            ]
+        )
         comments_result = await self.db.execute(
-            select(Comment).where(Comment.issue_id == issue.id, Comment.status == "valid").order_by(Comment.created_at)
+            select(Comment)
+            .where(Comment.issue_id == issue.id, Comment.status == "valid")
+            .order_by(Comment.created_at)
         )
         comments = comments_result.scalars().all()
         if comments:
@@ -485,7 +544,12 @@ class CommandHandlers:
                 f"**{c.author.display_name if c.author else '未知'}** · {c.created_at[:19]}\n\n{c.body}"
                 for c in comments
             )
-        return await self._temporary_detail(issue.title, content, f"{type_name} · {status_names.get(issue.status, issue.status)} · {issue.title}")
+        return await self._temporary_detail(
+            issue.title,
+            content,
+            f"{type_name} · {status_names.get(issue.status, issue.status)} · {issue.title}",
+        )
+
     async def handle_stats(self, args: list[str], quote: dict, frame: dict = None) -> str:
         from datetime import datetime as dt
         from datetime import timedelta
@@ -501,9 +565,8 @@ class CommandHandlers:
         base_filter = Issue.status != "cancelled"
         if not show_all:
             # For non-all view: include open/in_progress (no time limit) + recent resolved/closed
-            time_filter = (
-                (Issue.status.in_(["open", "proposed", "in_progress", "accepted"])) |
-                (Issue.updated_at >= cutoff_date)
+            time_filter = (Issue.status.in_(["open", "proposed", "in_progress", "accepted"])) | (
+                Issue.updated_at >= cutoff_date
             )
             base_filter = base_filter & time_filter
 
@@ -517,23 +580,37 @@ class CommandHandlers:
         total_q = select(func.count(Issue.id)).where(base_filter)
         total = (await self.db.execute(total_q)).scalar() or 0
 
-        status_q = select(Issue.status, func.count(Issue.id)).where(base_filter).group_by(Issue.status)
+        status_q = (
+            select(Issue.status, func.count(Issue.id)).where(base_filter).group_by(Issue.status)
+        )
         status_counts = dict((await self.db.execute(status_q)).all())
 
-        priority_q = select(Issue.priority, func.count(Issue.id)).where(base_filter).group_by(Issue.priority)
+        priority_q = (
+            select(Issue.priority, func.count(Issue.id)).where(base_filter).group_by(Issue.priority)
+        )
         priority_counts = dict((await self.db.execute(priority_q)).all())
 
         # Find longest running active tasks
-        active_filter = base_filter & Issue.status.in_(["open", "proposed", "in_progress", "accepted"])
+        active_filter = base_filter & Issue.status.in_(
+            ["open", "proposed", "in_progress", "accepted"]
+        )
         longest_q = select(Issue).where(active_filter).order_by(Issue.created_at.asc()).limit(3)
         longest_issues = (await self.db.execute(longest_q)).scalars().all()
 
         status_text = {
-            "open": "待处理", "proposed": "提议", "in_progress": "进行中",
-            "accepted": "已接受", "resolved": "已解决", "closed": "已关闭",
+            "open": "待处理",
+            "proposed": "提议",
+            "in_progress": "进行中",
+            "accepted": "已接受",
+            "resolved": "已解决",
+            "closed": "已关闭",
         }
         priority_text = {
-            "critical": "紧急", "high": "高", "medium": "中", "low": "低", "trivial": "无关紧要",
+            "critical": "紧急",
+            "high": "高",
+            "medium": "中",
+            "low": "低",
+            "trivial": "无关紧要",
         }
 
         now_str = dt.now().strftime("%H:%M")
@@ -557,18 +634,22 @@ class CommandHandlers:
         resolved_count = status_counts.get("resolved", 0) + status_counts.get("closed", 0)
         progress_pct = int(resolved_count / max(total, 1) * 100)
         progress_bar = "■" * min(progress_pct // 10, 10) + "□" * (10 - min(progress_pct // 10, 10))
-        lines.extend([
-            "",
-            "**📈 当前进度:**",
-            f"{progress_bar} {progress_pct}%（已解决 {resolved_count} / 总计 {total}）",
-        ])
+        lines.extend(
+            [
+                "",
+                "**📈 当前进度:**",
+                f"{progress_bar} {progress_pct}%（已解决 {resolved_count} / 总计 {total}）",
+            ]
+        )
 
-        lines.extend([
-            "",
-            "**按优先级:**",
-            "| 优先级 | 数量 |",
-            "| --- | ---: |",
-        ])
+        lines.extend(
+            [
+                "",
+                "**按优先级:**",
+                "| 优先级 | 数量 |",
+                "| --- | ---: |",
+            ]
+        )
 
         for priority, count in sorted(priority_counts.items(), key=lambda x: -x[1]):
             label = priority_text.get(priority, priority)
@@ -576,10 +657,12 @@ class CommandHandlers:
 
         # Add longest running tasks section
         if longest_issues:
-            lines.extend([
-                "",
-                "**⏱ 最长耗时任务:**",
-            ])
+            lines.extend(
+                [
+                    "",
+                    "**⏱ 最长耗时任务:**",
+                ]
+            )
             for issue in longest_issues:
                 now = dt.now()
                 created = dt.fromisoformat(issue.created_at[:19])
@@ -607,8 +690,11 @@ class CommandHandlers:
             expires_in_minutes = int(args[0])
         from app.services.temporary_issue_link_service import TemporaryIssueLinkService
         from app.utils.settings import get_frontend_url
+
         try:
-            link, raw_token = await TemporaryIssueLinkService().create(self.db, self.bot_user.flowy_user_id, expires_in_minutes)
+            link, raw_token = await TemporaryIssueLinkService().create(
+                self.db, self.bot_user.flowy_user_id, expires_in_minutes
+            )
             frontend_url = await get_frontend_url(self.db)
         except ValueError as exc:
             return f"❌ 无法发起采集：{exc}"
@@ -636,8 +722,13 @@ class CommandHandlers:
 
         # Type mapping (English + Chinese)
         type_map: dict[str, str] = {
-            "bug": "bug", "问题": "bug", "缺陷": "bug",
-            "feature": "feature", "需求": "feature", "功能": "feature", "特性": "feature",
+            "bug": "bug",
+            "问题": "bug",
+            "缺陷": "bug",
+            "feature": "feature",
+            "需求": "feature",
+            "功能": "feature",
+            "特性": "feature",
         }
         issue_type = "bug"
         if args[0].lower() in type_map:
@@ -680,9 +771,9 @@ class CommandHandlers:
         label = await self.db.execute(select(Label).where(Label.name == issue_type))
         label_obj = label.scalar_one_or_none()
         if label_obj:
-            await self.db.execute(issue_labels_table.insert().values(
-                issue_id=issue.id, label_id=label_obj.id
-            ))
+            await self.db.execute(
+                issue_labels_table.insert().values(issue_id=issue.id, label_id=label_obj.id)
+            )
 
         # Auto-assign to linked Flowy user
         if self.bot_user and self.bot_user.flowy_user_id:
@@ -698,7 +789,6 @@ class CommandHandlers:
         await self.db.commit()
 
         return f"✅ 已创建{'Bug' if issue_type == 'bug' else '需求'}: **#{issue.id[:8]}** {title}"
-
 
     async def handle_update(self, args: list[str], quote: dict, frame: dict = None) -> str:
         issue_id = None
@@ -733,8 +823,16 @@ class CommandHandlers:
             value = quote["quoted_content"]
 
         allowed_fields = {
-            "status": ["open", "in_progress", "resolved", "closed", "cancelled",
-                        "proposed", "accepted", "rejected"],
+            "status": [
+                "open",
+                "in_progress",
+                "resolved",
+                "closed",
+                "cancelled",
+                "proposed",
+                "accepted",
+                "rejected",
+            ],
             "priority": ["critical", "high", "medium", "low", "trivial"],
             "title": None,
             "description": None,
@@ -745,6 +843,18 @@ class CommandHandlers:
 
         if allowed_fields[field_name] and value not in allowed_fields[field_name]:
             return f"❌ {field_name} 的值必须是: {', '.join(allowed_fields[field_name])}"
+
+        if field_name == "status" and value == "in_progress" and issue.status != "in_progress":
+            from fastapi import HTTPException
+
+            from app.services.schedule_capacity_service import ensure_capacity, issue_people
+
+            try:
+                await ensure_capacity(self.db, issue.id, await issue_people(self.db, issue.id))
+            except HTTPException as exc:
+                if isinstance(exc.detail, dict) and exc.detail.get("code") == "capacity_exceeded":
+                    return "❌ 有负责人已有 3 项进行中任务，请先在排期甘特图选择替代任务后再插队。"
+                raise
 
         old_value = getattr(issue, field_name, None)
         setattr(issue, field_name, value)
@@ -867,7 +977,9 @@ class CommandHandlers:
         if not issue_id and assignee_name:
             # Verify user exists first
             user_q = select(User).where(
-                (User.username == assignee_name) | (User.display_name == assignee_name) | (User.nickname == assignee_name)
+                (User.username == assignee_name)
+                | (User.display_name == assignee_name)
+                | (User.nickname == assignee_name)
             )
             user_result = await self.db.execute(user_q)
             target_user = user_result.scalar_one_or_none()
@@ -888,15 +1000,23 @@ class CommandHandlers:
                 return " 没有待处理的问题"
 
             # Build numbered list
-            lines = [f"请选择要指派给 **{target_user.display_name or target_user.username}** 的问题：\n"]
+            lines = [
+                f"请选择要指派给 **{target_user.display_name or target_user.username}** 的问题：\n"
+            ]
             for i, issue in enumerate(issues, 1):
-                status_emoji = {"open": "🟢", "in_progress": "🔵", "proposed": "🟡", "accepted": "🔵"}.get(issue.status, "⚪")
+                status_emoji = {
+                    "open": "🟢",
+                    "in_progress": "🔵",
+                    "proposed": "🟡",
+                    "accepted": "🔵",
+                }.get(issue.status, "⚪")
                 title = issue.title[:35] + "..." if len(issue.title) > 35 else issue.title
                 lines.append(f"{i}. {status_emoji} **#{issue.id[:8]}** {title}")
             lines.append(f"\n回复数字序号完成指派（1-{len(issues)}）")
 
             # Store pending assignment in service
             from app.services.wechat_work_bot.service import bot_service
+
             bot_service._pending_assignments[self.wechat_user_id] = {
                 "assignee_name": assignee_name,
                 "issues": [(issue.id, issue.title) for issue in issues],
@@ -946,7 +1066,9 @@ class CommandHandlers:
         if not target_flowy_user_id:
             # Step 2: Try matching by Flowy username/display_name
             user_q = select(User).where(
-                (User.username == assignee_name) | (User.display_name == assignee_name) | (User.nickname == assignee_name)
+                (User.username == assignee_name)
+                | (User.display_name == assignee_name)
+                | (User.nickname == assignee_name)
             )
             user_result = await self.db.execute(user_q)
             flowy_user = user_result.scalar_one_or_none()
@@ -959,8 +1081,8 @@ class CommandHandlers:
             # Assign to Flowy user - check if already assigned
             existing = await self.db.execute(
                 select(issue_assignees).where(
-                    (issue_assignees.c.issue_id == issue.id) &
-                    (issue_assignees.c.user_id == target_flowy_user_id)
+                    (issue_assignees.c.issue_id == issue.id)
+                    & (issue_assignees.c.user_id == target_flowy_user_id)
                 )
             )
             if not existing.first():
@@ -980,8 +1102,8 @@ class CommandHandlers:
             # Step 3: External WeChat Work user - assign by wechat_user_id only
             existing = await self.db.execute(
                 select(issue_assignees).where(
-                    (issue_assignees.c.issue_id == issue.id) &
-                    (issue_assignees.c.wechat_user_id == assignee_name)
+                    (issue_assignees.c.issue_id == issue.id)
+                    & (issue_assignees.c.wechat_user_id == assignee_name)
                 )
             )
             if not existing.first():
@@ -1000,22 +1122,67 @@ class CommandHandlers:
 
     async def handle_test(self, args: list[str], quote: dict, frame: dict = None) -> str:
         from app.models.test import TestRequest, TestRun
+
         if not args:
-            rows = (await self.db.execute(select(TestRequest).order_by(TestRequest.updated_at.desc()).limit(10))).scalars().all()
+            rows = (
+                (
+                    await self.db.execute(
+                        select(TestRequest).order_by(TestRequest.updated_at.desc()).limit(10)
+                    )
+                )
+                .scalars()
+                .all()
+            )
             if not rows:
                 return "没有测试申请"
-            return "\n".join(f"| {r.id[:8]} | {r.title[:24]} | {r.status} | {r.tester.display_name if r.tester else '待分配'} |" for r in rows)
+            return "\n".join(
+                f"| {r.id[:8]} | {r.title[:24]} | {r.status} | {r.tester.display_name if r.tester else '待分配'} |"
+                for r in rows
+            )
         query_args = args[1:] if args[0].lower() == "report" else args
         query = " ".join(query_args).removeprefix("#").strip()
         if not query:
             return "用法：`/test <编号或标题>` 或 `/test report <编号或标题>`"
-        request = (await self.db.execute(select(TestRequest).where(TestRequest.id.startswith(query)))).scalars().first()
+        request = (
+            (await self.db.execute(select(TestRequest).where(TestRequest.id.startswith(query))))
+            .scalars()
+            .first()
+        )
         if not request:
-            request = (await self.db.execute(select(TestRequest).where(TestRequest.title.like(f"%{query}%")).order_by(TestRequest.updated_at.desc()).limit(1))).scalars().first()
+            request = (
+                (
+                    await self.db.execute(
+                        select(TestRequest)
+                        .where(TestRequest.title.like(f"%{query}%"))
+                        .order_by(TestRequest.updated_at.desc())
+                        .limit(1)
+                    )
+                )
+                .scalars()
+                .first()
+            )
         if not request:
             return "没有找到测试申请"
-        runs = (await self.db.execute(select(TestRun).where(TestRun.request_id == request.id).order_by(TestRun.created_at.desc()))).scalars().all()
-        status_names = {"submitted": "测试申请（待审核）", "queued": "等待测试", "testing": "测试中", "passed": "测试成功", "failed": "测试失败", "cancelled": "取消测试", "rejected": "不予以测试"}
+        runs = (
+            (
+                await self.db.execute(
+                    select(TestRun)
+                    .where(TestRun.request_id == request.id)
+                    .order_by(TestRun.created_at.desc())
+                )
+            )
+            .scalars()
+            .all()
+        )
+        status_names = {
+            "submitted": "测试申请（待审核）",
+            "queued": "等待测试",
+            "testing": "测试中",
+            "passed": "测试成功",
+            "failed": "测试失败",
+            "cancelled": "取消测试",
+            "rejected": "不予以测试",
+        }
         base = f"### 测试申请 #{request.id[:8]}\n- 标题：{request.title}\n- 状态：{status_names.get(request.status, request.status)}\n- 测试人员：{request.tester.display_name if request.tester else '待分配'}"
         application_detail = (
             "## 测试申请\n\n"
@@ -1039,9 +1206,11 @@ class CommandHandlers:
         else:
             report_content += "\n\n## 测试报告\n\n暂无测试报告"
         return await self._temporary_detail(
-            request.title, report_content,
+            request.title,
+            report_content,
             f"{request.title} · {status_names.get(request.status, request.status)}",
         )
+
     # ─── Comments ─────────────────────────────────────────────
 
     async def handle_comment(self, args: list[str], quote: dict, frame: dict = None) -> str:
@@ -1121,13 +1290,17 @@ class CommandHandlers:
                 if aes_key and bot_client and hasattr(bot_client, "_ws_client"):
                     try:
                         import os
-                        data, filename_hint = await bot_client._ws_client.download_file(media_url, aes_key)
+
+                        data, filename_hint = await bot_client._ws_client.download_file(
+                            media_url, aes_key
+                        )
                         # Resize images if over 500KB
                         if media_type == "image" and len(data) > 500 * 1024:
                             try:
                                 import io
 
                                 from PIL import Image
+
                                 img = Image.open(io.BytesIO(data))
                                 img.thumbnail((1280, 1280), Image.Resampling.LANCZOS)
                                 buf = io.BytesIO()
@@ -1139,13 +1312,15 @@ class CommandHandlers:
                                 pass
                         # Save to local disk
                         if os.environ.get("UPLOAD_DIR"):
-                            attachments_dir = os.path.join(os.environ["UPLOAD_DIR"], "bot_attachments")
+                            attachments_dir = os.path.join(
+                                os.environ["UPLOAD_DIR"], "bot_attachments"
+                            )
                         else:
-                            attachments_dir = os.path.join(os.environ.get("STATIC_DIR", "static"), "bot_attachments")
+                            attachments_dir = os.path.join(
+                                os.environ.get("STATIC_DIR", "static"), "bot_attachments"
+                            )
                         os.makedirs(attachments_dir, exist_ok=True)
-                        original_filename = normalize_attachment_name(
-                            filename_hint or media_type
-                        )
+                        original_filename = normalize_attachment_name(filename_hint or media_type)
                         local_filename = encode_attachment_name(original_filename)
                         local_path = os.path.join(attachments_dir, local_filename)
                         with open(local_path, "wb") as f:
@@ -1156,9 +1331,7 @@ class CommandHandlers:
                                 f"![{original_filename}](attachment:{local_filename})"
                             )
                         else:
-                            body_parts.append(
-                                f"[{original_filename}](attachment:{local_filename})"
-                            )
+                            body_parts.append(f"[{original_filename}](attachment:{local_filename})")
                     except Exception as e:
                         logger.error(f"Failed to process {media_type}: {e}")
                         body_parts.append(f"[{media_type}]({media_url})")
@@ -1222,11 +1395,16 @@ class CommandHandlers:
 
         # Support both English and Chinese priority names
         priority_map = {
-            "critical": "critical", "紧急": "critical",
-            "high": "high", "高": "high",
-            "medium": "medium", "中": "medium",
-            "low": "low", "低": "low",
-            "trivial": "trivial", "无关紧要": "trivial",
+            "critical": "critical",
+            "紧急": "critical",
+            "high": "high",
+            "高": "high",
+            "medium": "medium",
+            "中": "medium",
+            "low": "low",
+            "低": "low",
+            "trivial": "trivial",
+            "无关紧要": "trivial",
         }
         new_priority = priority_map.get(args[0].lower(), args[0].lower())
         if new_priority not in ("critical", "high", "medium", "low", "trivial"):
@@ -1242,7 +1420,13 @@ class CommandHandlers:
         issue.updated_at = dt.now().isoformat()
         await self.db.commit()
 
-        priority_text = {"critical": "紧急", "high": "高", "medium": "中", "low": "低", "trivial": "无关紧要"}
+        priority_text = {
+            "critical": "紧急",
+            "high": "高",
+            "medium": "中",
+            "low": "低",
+            "trivial": "无关紧要",
+        }
         return f" 已将 #{issue.id[:8]} 优先级从 {priority_text.get(old_priority, old_priority)} 改为 {priority_text.get(new_priority, new_priority)}"
 
     # ─── Milestone ────────────────────────────────────────────
@@ -1337,13 +1521,10 @@ class CommandHandlers:
             total_q = select(func.count()).where(issue_milestones_table.c.milestone_id == ms.id)
             total = (await self.db.execute(total_q)).scalar() or 0
 
-            closed_q = (
-                select(func.count())
-                .where(
-                    issue_milestones_table.c.milestone_id == ms.id,
-                    Issue.id == issue_milestones_table.c.issue_id,
-                    Issue.status.in_(["closed", "resolved"]),
-                )
+            closed_q = select(func.count()).where(
+                issue_milestones_table.c.milestone_id == ms.id,
+                Issue.id == issue_milestones_table.c.issue_id,
+                Issue.status.in_(["closed", "resolved"]),
             )
             closed = (await self.db.execute(closed_q)).scalar() or 0
 
@@ -1359,9 +1540,7 @@ class CommandHandlers:
         """Resolve a milestone by ID prefix or name fuzzy match.
         Returns the Milestone object on success, or an error message string.
         """
-        result = await self.db.execute(
-            select(Milestone).where(Milestone.id.startswith(query_text))
-        )
+        result = await self.db.execute(select(Milestone).where(Milestone.id.startswith(query_text)))
         ms = result.scalar_one_or_none()
         if ms:
             return ms
@@ -1385,9 +1564,7 @@ class CommandHandlers:
         ms = resolved
 
         # Find issue by ID prefix
-        result = await self.db.execute(
-            select(Issue).where(Issue.id.startswith(issue_id))
-        )
+        result = await self.db.execute(select(Issue).where(Issue.id.startswith(issue_id)))
         issue = result.scalar_one_or_none()
         if not issue:
             return f"❌ 找不到问题 #{issue_id}"
@@ -1408,9 +1585,7 @@ class CommandHandlers:
 
         if link:
             await self.db.execute(
-                issue_milestones_table.insert().values(
-                    issue_id=issue.id, milestone_id=ms.id
-                )
+                issue_milestones_table.insert().values(issue_id=issue.id, milestone_id=ms.id)
             )
             await self.db.commit()
             return f"✅ 已将 #{issue.id[:8]} 关联到里程碑 **{ms.name}**"
@@ -1437,9 +1612,9 @@ class CommandHandlers:
         # Owner name
         owner_name = "-"
         if ms.owner_id:
-            owner_name = (await self.db.execute(
-                select(User.display_name).where(User.id == ms.owner_id)
-            )).scalar() or "-"
+            owner_name = (
+                await self.db.execute(select(User.display_name).where(User.id == ms.owner_id))
+            ).scalar() or "-"
 
         # Status distribution (exclude cancelled)
         status_counts_q = (
@@ -1467,8 +1642,12 @@ class CommandHandlers:
         lines.append(f"**进度**: {progress}% ({closed}/{total})")
 
         status_labels = {
-            "open": "待处理", "proposed": "提议", "in_progress": "进行中",
-            "accepted": "已接受", "resolved": "已解决", "closed": "已关闭",
+            "open": "待处理",
+            "proposed": "提议",
+            "in_progress": "进行中",
+            "accepted": "已接受",
+            "resolved": "已解决",
+            "closed": "已关闭",
         }
         dist_parts = [f"{status_labels.get(s, s)}: {c}" for s, c in status_counts.items()]
         if dist_parts:
@@ -1497,13 +1676,21 @@ class CommandHandlers:
 
         if issues:
             status_text = {
-                "open": "[待处理]", "proposed": "[提议]", "in_progress": "[进行中]",
-                "accepted": "[已接受]", "resolved": "[已解决]", "closed": "[已关闭]",
-                "cancelled": "[已取消]", "rejected": "[已拒绝]",
+                "open": "[待处理]",
+                "proposed": "[提议]",
+                "in_progress": "[进行中]",
+                "accepted": "[已接受]",
+                "resolved": "[已解决]",
+                "closed": "[已关闭]",
+                "cancelled": "[已取消]",
+                "rejected": "[已拒绝]",
             }
             priority_text = {
-                "critical": "🔴紧急", "high": "🟠高", "medium": "中",
-                "low": "低", "trivial": "⚪无关紧要",
+                "critical": "🔴紧急",
+                "high": "🟠高",
+                "medium": "中",
+                "low": "低",
+                "trivial": "⚪无关紧要",
             }
 
             def _resolve_end(issue) -> dt:
@@ -1603,9 +1790,14 @@ class CommandHandlers:
         self.db.add(bot_user)
         await self.db.commit()
 
-        bound_msg = f"，已关联 Flowy 账号 **{flowy_user.display_name or flowy_user.username}**" if flowy_user else "（未绑定 Flowy 账号）"
+        bound_msg = (
+            f"，已关联 Flowy 账号 **{flowy_user.display_name or flowy_user.username}**"
+            if flowy_user
+            else "（未绑定 Flowy 账号）"
+        )
         role_label = {"admin": "管理员", "helper": "协助人员", "viewer": "查看者"}.get(role, role)
         return f" 已添加用户 `{wechat_id}`，角色: {role_label}{bound_msg}"
+
     async def handle_remove_user(self, args: list[str], quote: dict, frame: dict = None) -> str:
         if not args:
             return "❌ 用法: `/remove_user <wechat_user_id>`"
@@ -1666,6 +1858,7 @@ class CommandHandlers:
                 bound = " _(未绑定)_"
             lines.append(f"{emoji} `{u.wechat_user_id}` — {u.role}{bound}")
         return "\n".join(lines)
+
     # ─── Binding ──────────────────────────────────────────────
 
     async def handle_bind(self, args: list[str], quote: dict, frame: dict = None) -> str:
@@ -1703,7 +1896,9 @@ class CommandHandlers:
         self.db.add(bot_user)
         await self.db.commit()
 
-        role_label = {"admin": "管理员", "helper": "协助人员", "viewer": "查看者"}.get(result["role"], result["role"])
+        role_label = {"admin": "管理员", "helper": "协助人员", "viewer": "查看者"}.get(
+            result["role"], result["role"]
+        )
         return (
             f"✅ 绑定成功！\n\n"
             f"Flowy 账号: **{flowy_user.display_name or flowy_user.username}**\n"
@@ -1729,6 +1924,7 @@ class CommandHandlers:
         # No args: list recent pages
         if not args:
             import re as _re
+
             pages = await wiki_service.get_recent_pages_for_bot(self.db, user_id, limit=10)
             if not pages:
                 hint = "使用 `/wiki add 标题 | 内容` 快速添加" if is_bound else "暂无公开知识库页面"
@@ -1739,17 +1935,20 @@ class CommandHandlers:
                 # Prefer the explicit Markdown summary; body remains a fallback for
                 # the recent-pages view only and is never used as a search key.
                 text = p.summary or p.content or ""
-                text = _re.sub(r'!\[[^\]]*\]\([^)]+\)', '', text)
-                text = _re.sub(r'\[([^\]]+)\]\([^)]+\)', r'\1', text)
-                text = _re.sub(r'[*_#>`\-|]', '', text)
-                text = _re.sub(r'\n+', ' ', text).strip()
+                text = _re.sub(r"!\[[^\]]*\]\([^)]+\)", "", text)
+                text = _re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", text)
+                text = _re.sub(r"[*_#>`\-|]", "", text)
+                text = _re.sub(r"\n+", " ", text).strip()
                 preview = (text[:80] + "...") if len(text) > 80 else text
                 lines.append(f"{visibility} **{p.title}**")
                 if preview:
                     lines.append(f"  _{preview}_")
                 # Show attachments count
-                img_count = len(_re.findall(r'!\[[^\]]*\]\([^)]+\)', p.content or ""))
-                file_count = len(_re.findall(r'\[[^\]]+\]\(/api/v1/wiki/files/[^)]+\)', p.content or "")) - img_count
+                img_count = len(_re.findall(r"!\[[^\]]*\]\([^)]+\)", p.content or ""))
+                file_count = (
+                    len(_re.findall(r"\[[^\]]+\]\(/api/v1/wiki/files/[^)]+\)", p.content or ""))
+                    - img_count
+                )
                 if img_count or file_count:
                     parts = []
                     if img_count:
@@ -1758,7 +1957,9 @@ class CommandHandlers:
                         parts.append(f"📎{file_count}文件")
                     lines.append(f"  _({'  '.join(parts)})_")
             response = "\n".join(lines)
-            return await self._temporary_detail("最近的知识库页面", response, f"共 {len(pages)} 个页面", kind="wiki")
+            return await self._temporary_detail(
+                "最近的知识库页面", response, f"共 {len(pages)} 个页面", kind="wiki"
+            )
 
         # /wiki add 标题 | 内容
         if args[0] == "add":
@@ -1772,16 +1973,16 @@ class CommandHandlers:
             content = parts[1].strip() if len(parts) > 1 else ""
             if not title:
                 return "❌ 标题不能为空"
-            page = await wiki_service.create_page(self.db, owner_id=user_id, title=title, content=content)
+            page = await wiki_service.create_page(
+                self.db, owner_id=user_id, title=title, content=content
+            )
             return f"✅ 知识库页面已创建\n\n**{page.title}**\n🔒 私密\n\n使用 `/wiki {title}` 搜索"
 
         # /wiki 关键词 — search. Every public page is searchable, regardless of
         # whether the reader shares an issue with the page owner. Bound users
         # additionally see their own and shared-with-them pages.
         keyword = " ".join(args)
-        pages = await wiki_service.fuzzy_search(
-            self.db, keyword, user_id, limit=10
-        )
+        pages = await wiki_service.fuzzy_search(self.db, keyword, user_id, limit=10)
 
         if not pages:
             scope = "" if is_bound else "公开"
@@ -1789,6 +1990,7 @@ class CommandHandlers:
 
         # Convert local wiki file paths to public URLs for inline display
         from app.utils.settings import get_frontend_url
+
         try:
             public_url = await get_frontend_url(self.db)
         except Exception:
@@ -1799,9 +2001,10 @@ class CommandHandlers:
             if not public_url or not content:
                 return content
             import re as _re
+
             return _re.sub(
-                r'\(/api/v1/wiki/files/',
-                f'({public_url}/api/v1/wiki/files/',
+                r"\(/api/v1/wiki/files/",
+                f"({public_url}/api/v1/wiki/files/",
                 content,
             )
 
@@ -1840,7 +2043,7 @@ class CommandHandlers:
         Results sorted by modification time (newest first), max 10 shown.
         """
         if not args:
-            return "❌ 用法: `/file 关键词1 关键词2 ...`\n\n支持多个关键词 OR 搜索（匹配任一即可）\n用引号包裹含空格的短语，如 `/file \"service tmri\" pdf`\n支持正则表达式，如 `/file \\.pdf$`\n\n搜索管理员配置的内网文件源"
+            return '❌ 用法: `/file 关键词1 关键词2 ...`\n\n支持多个关键词 OR 搜索（匹配任一即可）\n用引号包裹含空格的短语，如 `/file "service tmri" pdf`\n支持正则表达式，如 `/file \\.pdf$`\n\n搜索管理员配置的内网文件源'
 
         # Parse keywords: quoted phrases stay as a single term (e.g. "service tmri").
         # Uses a custom splitter (not shlex) so backslashes in regex like \.pdf$ are preserved.
@@ -1935,9 +2138,7 @@ class CommandHandlers:
 
         for index, m in enumerate(shown, 1):
             if frontend_url:
-                dl_url = (
-                    f"{frontend_url}/api/v1/intranet/download/confirm?token={m['token']}"
-                )
+                dl_url = f"{frontend_url}/api/v1/intranet/download/confirm?token={m['token']}"
             else:
                 dl_url = f"/api/v1/intranet/download/confirm?token={m['token']}"
             name = m["name"]
@@ -1982,9 +2183,9 @@ class CommandHandlers:
         result = await self.db.execute(
             select(SoftwareComponent)
             .options(
-                selectinload(SoftwareComponent.versions).selectinload(
-                    SoftwareVersion.dependencies
-                ).selectinload(SoftwareDependency.target_component)
+                selectinload(SoftwareComponent.versions)
+                .selectinload(SoftwareVersion.dependencies)
+                .selectinload(SoftwareDependency.target_component)
             )
             .order_by(SoftwareComponent.updated_at.desc())
         )
@@ -2006,7 +2207,9 @@ class CommandHandlers:
                 return f"[下载]({v.download_url})"
             return None
 
-        async def _reply_with_latest_downloads(title: str, content: str, summary: str, selected: list) -> str:
+        async def _reply_with_latest_downloads(
+            title: str, content: str, summary: str, selected: list
+        ) -> str:
             reply = await self._temporary_detail(title, content, summary)
             overview, detail_link = reply.rsplit("\n\n", 1)
             downloads = []
@@ -2014,7 +2217,9 @@ class CommandHandlers:
                 latest = component.versions[0] if component.versions else None
                 label = f"**{component.name}** · " if len(selected) > 1 else ""
                 if latest:
-                    downloads.append(f"{label}最新版本：v{latest.version}\n下载：{_download(latest) or '暂无下载地址'}")
+                    downloads.append(
+                        f"{label}最新版本：v{latest.version}\n下载：{_download(latest) or '暂无下载地址'}"
+                    )
                 else:
                     downloads.append(f"{label}暂无版本")
             if len(selected) > 10:
@@ -2065,16 +2270,16 @@ class CommandHandlers:
                         lines.extend(_version_block(version))
                 lines.append("")
             response = "\n".join(lines).rstrip()
-            return await _reply_with_latest_downloads("软件版本总览", response, f"共 {len(components)} 个软件组件", components)
+            return await _reply_with_latest_downloads(
+                "软件版本总览", response, f"共 {len(components)} 个软件组件", components
+            )
 
         # ── Args: exact match by identifier (unique), else exact name ──
         keyword = " ".join(args).strip()
         kw = keyword.lower()
         # Prefer exact identifier match (identifiers are unique per component)
         by_id = [c for c in components if (c.identifier or "").lower() == kw]
-        matches = by_id if by_id else [
-            c for c in components if (c.name or "").lower() == kw
-        ]
+        matches = by_id if by_id else [c for c in components if (c.name or "").lower() == kw]
 
         if not matches:
             return f"❌ 未找到与「{keyword}」匹配的软件组件\n\n可用 `/soft` 查看全部，或使用组件标识精确查询"
@@ -2114,9 +2319,13 @@ class CommandHandlers:
                         out.append(note)
                     out.append("")
                 if len(versions) > 5 and not all_versions:
-                    out.append(f"\n> _仅显示最新 5 个版本，共 {len(versions)} 个；使用 `/soft {c.identifier} /all` 查看全部_")
+                    out.append(
+                        f"\n> _仅显示最新 5 个版本，共 {len(versions)} 个；使用 `/soft {c.identifier} /all` 查看全部_"
+                    )
             response = "\n".join(out).rstrip()
-            return await _reply_with_latest_downloads(c.name, response, c.description or f"共 {len(versions)} 个版本", [c])
+            return await _reply_with_latest_downloads(
+                c.name, response, c.description or f"共 {len(versions)} 个版本", [c]
+            )
 
         # Multiple matches → show each component's latest version
         lines = [f"🔍 找到 **{len(matches)}** 个匹配的软件组件：\n"]
@@ -2129,4 +2338,6 @@ class CommandHandlers:
                 lines.extend(_version_block(lv))
             lines.append("")
         response = "\n".join(lines).rstrip()
-        return await _reply_with_latest_downloads("软件版本查询结果", response, f"找到 {len(matches)} 个匹配的软件组件", matches)
+        return await _reply_with_latest_downloads(
+            "软件版本查询结果", response, f"找到 {len(matches)} 个匹配的软件组件", matches
+        )

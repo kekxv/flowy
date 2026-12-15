@@ -12,11 +12,11 @@ it('keeps overdue days separate from estimate overrun and ignores terminal/zero 
 it('shows issue type, time summaries and editable queue controls', () => {
  const onReorder = vi.fn()
  render(<MemoryRouter><GanttChart milestones={[{ id: 'm', name: 'Release', issues: [issue, { ...issue, id: 'b', title: 'Other' }] }]} onReorder={onReorder} /></MemoryRouter>)
- expect(screen.getAllByText('需求')).toHaveLength(2)
+ expect(screen.getAllByText('需求')).toHaveLength(4)
  fireEvent.click(screen.getAllByRole('button', { name: '移到队首' })[1]!)
  expect(onReorder).toHaveBeenCalledWith('m', 'b', 'top')
- expect(screen.getByText('Export').parentElement?.parentElement?.textContent).toContain('预估 1h')
- expect(screen.getByText('Export').parentElement?.parentElement?.textContent).toContain('已用 2h')
+ expect(screen.getAllByText('Export')[0]?.parentElement?.parentElement?.textContent).toContain('预估 1h')
+ expect(screen.getAllByText('Export')[0]?.parentElement?.parentElement?.textContent).toContain('已用 2h')
 })
 it('saves planned dates and estimate from the row editor', async () => {
  const onUpdate = vi.fn().mockResolvedValue(undefined)
@@ -36,7 +36,7 @@ it('marks undated issues unscheduled and never draws a fabricated plan bar', () 
 
 it('shows actual work even when no estimate was entered', () => {
  render(<MemoryRouter><GanttChart milestones={[{ id: 'm', name: 'Release', issues: [{ ...issue, time_estimate_ms: 0 }] }]} /></MemoryRouter>)
- expect(screen.getByText('Export').parentElement?.parentElement?.textContent).toContain('已用 2h')
+ expect(screen.getAllByText('Export')[0]?.parentElement?.parentElement?.textContent).toContain('已用 2h')
 })
 it('includes the last day of the month and clamps bars to the selected range', () => {
  vi.useFakeTimers()
@@ -47,4 +47,26 @@ it('includes the last day of the month and clamps bars to the selected range', (
   expect(parseFloat(bar.style.width)).toBeGreaterThan(0)
   expect(parseFloat(bar.style.left) + parseFloat(bar.style.width)).toBeLessThanOrEqual(100.001)
  } finally { vi.useRealTimers() }
+})
+it('shows collaborators with their roles and can collapse the milestone', () => {
+ render(<MemoryRouter><GanttChart milestones={[{ id: 'm', name: 'Release', issues: [{ ...issue, assignees: [{ id: 'u', username: 'alice', display_name: 'Alice', roles: ['backend_dev', 'tester'] }] }] }]} /></MemoryRouter>)
+ expect(screen.getAllByText(/Alice/).length).toBeGreaterThan(0)
+ expect(screen.getAllByText(/backend_dev/)[0]).toBeInTheDocument()
+ fireEvent.click(screen.getAllByRole('button', { name: '折叠任务' })[0]!)
+ expect(screen.queryByText('Export')).not.toBeInTheDocument()
+ fireEvent.click(screen.getAllByRole('button', { name: '展开任务' })[0]!)
+ expect(screen.getAllByText('Export')).toHaveLength(2)
+})
+it('uses server queue boundaries when showing only a filtered page', () => {
+ const move = vi.fn()
+ render(<MemoryRouter><GanttChart milestones={[{ id: 'm', name: 'Release', issues: [{ ...issue, can_move_up: true, can_move_down: true }] }]} onReorder={move} /></MemoryRouter>)
+ fireEvent.click(screen.getAllByRole('button', { name: '提前一位' })[0]!)
+ expect(move).toHaveBeenCalledWith('m', 'a', 'up')
+})
+
+it('offers a mobile insert and defer control with touch-sized actions', () => {
+ render(<MemoryRouter><GanttChart milestones={[{ id: 'm', name: 'Release', issues: [issue] }]} onStart={vi.fn()} onReorder={vi.fn()} /></MemoryRouter>)
+ expect(screen.getAllByRole('button', { name: '延一位' }).length).toBeGreaterThan(0)
+ expect(screen.getAllByRole('button', { name: '插队并开始' }).length).toBeGreaterThan(0)
+ expect(screen.getAllByText('Export').length).toBe(2)
 })

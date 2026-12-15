@@ -314,3 +314,147 @@ async def test_milestone_rows_expose_actual_issue_edit_permissions(
         "bug-member": False,
         "feature-owner": True,
     }
+
+
+@pytest.mark.asyncio
+async def test_schedule_pages_filter_people_without_duplicating_shared_tasks(
+    db_session, test_user, test_admin
+):
+    from app.models.issue import issue_assignees
+
+    await _add_milestone(db_session, "team", test_admin.id)
+    for index in range(55):
+        issue_id = f"task-{index:02}"
+        await _add_issue(db_session, issue_id, test_admin.id)
+        await _link_issue(db_session, "team", issue_id)
+    for user_id, role in [
+        (test_user.id, "backend_dev"),
+        (test_user.id, "tester"),
+        (test_admin.id, "project_lead"),
+    ]:
+        await db_session.execute(
+            issue_assignees.insert().values(issue_id="task-00", user_id=user_id, role=role)
+        )
+    await db_session.commit()
+    async with AsyncClient(
+        transport=_build_transport(db_session), base_url="http://test"
+    ) as client:
+        headers = await _login(client)
+        first = await client.get("/api/v1/milestones/team/schedule", headers=headers)
+        second = await client.get("/api/v1/milestones/team/schedule?page=2", headers=headers)
+        person = await client.get(
+            f"/api/v1/milestones/team/schedule?assignee_id={test_user.id}", headers=headers
+        )
+        search = await client.get("/api/v1/milestones/team/schedule?q=task-54", headers=headers)
+        unassigned = await client.get(
+            "/api/v1/milestones/team/schedule?assignee_id=unassigned", headers=headers
+        )
+        empty = await client.get(
+            "/api/v1/milestones/team/schedule?issue_type=feature", headers=headers
+        )
+    assert first.status_code == 200
+    data = first.json()
+    assert data["meta"]["total"] == 55
+    assert len(data["items"]) == 50
+    assert len(second.json()["items"]) == 5
+    assert data["items"][0]["can_move_up"] is False
+    assert data["items"][-1]["can_move_down"] is True
+    assert second.json()["items"][-1]["can_move_down"] is False
+    assert person.json()["meta"]["total"] == 1
+    assert len(person.json()["items"][0]["assignees"]) == 2
+    member = next(p for p in data["participants"] if p["id"] == test_user.id)
+    assert member["task_count"] == 1
+    assert set(member["roles"]) == {"backend_dev", "tester"}
+    assert [i["id"] for i in search.json()["items"]] == ["task-54"]
+    assert unassigned.json()["meta"]["total"] == 54
+    assert empty.json()["meta"]["total"] == 0
+
+
+@pytest.mark.asyncio
+async def test_schedule_validation_and_compact_reorder(db_session, test_admin):
+    await _add_milestone(db_session, "team", test_admin.id)
+    for issue_id, status in [("done", "closed"), ("active", "open")]:
+        await _add_issue(db_session, issue_id, test_admin.id, status=status)
+        await _link_issue(db_session, "team", issue_id)
+    await db_session.commit()
+    async with AsyncClient(
+        transport=_build_transport(db_session), base_url="http://test"
+    ) as client:
+        headers = await _login(client)
+        active = await client.get(
+            "/api/v1/milestones/team/schedule?status_scope=active", headers=headers
+        )
+        all_rows = await client.get(
+            "/api/v1/milestones/team/schedule?status_scope=all", headers=headers
+        )
+        bad = await client.get("/api/v1/milestones/team/schedule?page_size=1000", headers=headers)
+        missing = await client.get("/api/v1/milestones/missing/schedule", headers=headers)
+        moved = await client.post(
+            "/api/v1/milestones/team/issues/active/reorder?return_rows=false",
+            json={"direction": "top"},
+            headers=headers,
+        )
+    assert active.status_code == 200
+    assert [i["id"] for i in active.json()["items"]] == ["active"]
+    assert [i["id"] for i in all_rows.json()["items"]] == ["active", "done"]
+    assert bad.status_code == 422
+    assert missing.status_code == 404
+    assert moved.json() == {"ok": True}
+
+
+@pytest.mark.asyncio
+async def test_concurrent_queue_moves_preserve_both_users_changes(tmp_path, test_admin):
+    import asyncio
+
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+
+    from app.database import Base, get_db
+    from app.models.user import User
+
+    engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'team.db'}")
+    session_factory = async_sessionmaker(engine, expire_on_commit=False)
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    async with session_factory() as session:
+        session.add(
+            User(
+                id=test_admin.id,
+                username="admin",
+                email="admin@example.com",
+                password_hash=test_admin.password_hash,
+                role="admin",
+            )
+        )
+        await session.flush()
+        await _add_milestone(session, "team", test_admin.id)
+        for issue_id in ["a", "b", "c"]:
+            await _add_issue(session, issue_id, test_admin.id)
+            await _link_issue(session, "team", issue_id)
+        await session.commit()
+
+    async def independent_session():
+        async with session_factory() as session:
+            yield session
+
+    app.dependency_overrides[get_db] = independent_session
+    try:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            headers = await _login(client)
+            responses = await asyncio.gather(
+                *[
+                    client.post(
+                        f"/api/v1/milestones/team/issues/{issue_id}/reorder?return_rows=false",
+                        json={"direction": "top"},
+                        headers=headers,
+                    )
+                    for issue_id in ["b", "c"]
+                ]
+            )
+            assert [response.status_code for response in responses] == [200, 200]
+            result = await client.get("/api/v1/milestones/team/schedule", headers=headers)
+        rows = result.json()["items"]
+        assert [row["id"] for row in rows] in [["b", "c", "a"], ["c", "b", "a"]]
+        assert [row["schedule_order"] for row in rows] == [0, 1, 2]
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+        await engine.dispose()

@@ -74,10 +74,10 @@ def render_schedule_report(
             return [label("暂无任务。", "No tasks.")]
         out = [
             label(
-                "| 类型 | 任务 | 状态 | 开始 | 截止 | 预估 | 累计实际 |",
-                "| Type | Task | Status | Start | Due | Estimate | Cumulative actual |",
+                "| 类型 | 任务 | 参与人 | 状态 | 开始 | 截止 | 预估 | 累计实际 |",
+                "| Type | Task | Participants | Status | Start | Due | Estimate | Cumulative actual |",
             ),
-            "|---|---|---|---|---|---:|---:|",
+            "|---|---|---|---|---|---|---:|---:|",
         ]
         statuses = {
             "open": ("待处理", "Open"),
@@ -98,8 +98,22 @@ def render_schedule_report(
             status = statuses.get(issue["status"], (issue["status"], issue["status"]))[
                 0 if zh else 1
             ]
+            roles = {
+                "project_lead": "项目负责人",
+                "backend_dev": "后端开发",
+                "frontend_dev": "前端开发",
+                "tester": "测试人员",
+                "member": "成员",
+                "ui_designer": "UI设计",
+                "devops": "运维",
+                "clerk": "文员",
+            }
+            people = "; ".join(
+                f"{p['display_name'] or p['username']} ({'/'.join(roles.get(r, r) if zh else r for r in p['roles'])})"
+                for p in issue.get("assignees", [])
+            ) or label("未分配", "Unassigned")
             out.append(
-                f"| {kind} | {_cell(issue['title'])} | {status} | {issue.get('start_date') or '—'} | {issue.get('due_date') or '—'} | {hours(issue.get('time_estimate_ms', 0))} | {hours(issue.get('actual_time_ms', 0))} |"
+                f"| {kind} | {_cell(issue['title'])} | {_cell(people)} | {_cell(status)} | {issue.get('start_date') or '—'} | {issue.get('due_date') or '—'} | {hours(issue.get('time_estimate_ms', 0))} | {hours(issue.get('actual_time_ms', 0))} |"
             )
         return out
 
@@ -132,8 +146,8 @@ def render_schedule_report(
         *table(unscheduled),
         "",
         label(
-            "统计口径：完成指已解决或已关闭；实际工时为已记录的累计工时，未排期任务单列，不计入排期汇总；日期范围按计划起止日期交集筛选。",
-            "Method: completed means resolved or closed. Actual time is cumulative recorded time. Unscheduled tasks are listed separately and excluded from schedule totals. Scheduled tasks overlap the selected reporting dates.",
+            "统计口径：完成指已解决或已关闭；实际工时为已记录的累计工时，多人任务只统计一次；未排期任务单列，不计入排期汇总；日期范围按计划起止日期交集筛选。",
+            "Method: completed means resolved or closed. Actual time is cumulative recorded time. Shared tasks are counted once. Unscheduled tasks are listed separately and excluded from schedule totals. Scheduled tasks overlap the selected reporting dates.",
         ),
     ]
     return {

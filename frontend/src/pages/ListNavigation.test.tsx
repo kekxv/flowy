@@ -59,8 +59,8 @@ describe("list navigation", () => {
   })
 
   it("loads milestone chart data when returning to the gantt view", async () => {
-    mocks.get.mockImplementation((path: string) => Promise.resolve({ data: path === "/milestones" ? [{ id: "milestone-1", name: "Open milestone", status: "open", due_date: null, created_at: "2026-01-01" }] : [] }))
+    mocks.get.mockImplementation((path: string) => Promise.resolve({ data: path === "/milestones" ? [{ id: "milestone-1", name: "Open milestone", status: "open", due_date: null, created_at: "2026-01-01" }] : { items: [], meta: { total: 0, page: 1, page_size: 50 }, participants: [] } }))
     render(<MemoryRouter initialEntries={["/milestones?view=gantt"]}><Routes><Route path="/milestones" element={<MilestonesPage />} /></Routes></MemoryRouter>)
-    await waitFor(() => expect(mocks.get).toHaveBeenCalledWith("/milestones/milestone-1/issues"))
+    await waitFor(() => expect(mocks.get).toHaveBeenCalledWith("/milestones/milestone-1/schedule", { params: expect.objectContaining({ page: 1 }) }))
   })
 })

@@ -24,7 +24,9 @@ logger = logging.getLogger("uvicorn")
 from app.services.notifications.base import NotificationEvent
 
 
-async def _append_milestone_links(db: AsyncSession, issue_id: str, milestone_ids: list[str]) -> None:
+async def _append_milestone_links(
+    db: AsyncSession, issue_id: str, milestone_ids: list[str]
+) -> None:
     for milestone_id in milestone_ids:
         last_order = await db.scalar(
             select(func.max(issue_milestones_table.c.schedule_order)).where(
@@ -211,6 +213,17 @@ async def create_issue(db: AsyncSession, data: IssueCreate, reporter_id: str) ->
 async def update_issue(
     db: AsyncSession, issue: Issue, data: IssueUpdate, changed_by: str = ""
 ) -> Issue:
+    if (data.status or issue.status) == "in_progress" and (
+        data.status == "in_progress" or data.assignees is not None
+    ):
+        from app.services.schedule_capacity_service import ensure_capacity, issue_people
+
+        person_ids = (
+            {a.user_id for a in data.assignees}
+            if data.assignees is not None
+            else await issue_people(db, issue.id)
+        )
+        await ensure_capacity(db, issue.id, person_ids)
     # Track changes for notification
     added_labels: list = []
     removed_labels: list = []

@@ -133,3 +133,39 @@ async def test_empty_report_validation_and_authentication(db_session, test_admin
     assert empty.status_code == 200 and "暂无" in empty.json()["content"]
     assert invalid.status_code == 422
     assert missing.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_automatic_report_includes_collaborators_without_double_counting(
+    db_session, test_admin, test_user
+):
+    from app.models.issue import issue_assignees
+
+    await _add_milestone(db_session, "team", test_admin.id)
+    await _add_issue(db_session, "feature-shared", test_admin.id, estimate=3600000)
+    await _link_issue(db_session, "team", "feature-shared")
+    for user_id, role in [(test_user.id, "tester"), (test_admin.id, "project_lead")]:
+        await db_session.execute(
+            issue_assignees.insert().values(issue_id="feature-shared", user_id=user_id, role=role)
+        )
+    await db_session.commit()
+    async with AsyncClient(
+        transport=_build_transport(db_session), base_url="http://test"
+    ) as client:
+        response = await client.post(
+            "/api/v1/milestones/team/reports/generate",
+            headers=await _login(client),
+            json={
+                "template_key": "weekly_schedule",
+                "start_date": "2026-06-01",
+                "end_date": "2026-06-30",
+                "language": "zh",
+            },
+        )
+    assert response.status_code == 200
+    content = response.json()["content"]
+    assert "参与人" in content
+    assert (test_user.display_name or test_user.username) in content
+    assert (test_admin.display_name or test_admin.username) in content
+    assert "预估工时: 1.0h" in content
+    assert "任务: 1;" in content

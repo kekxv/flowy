@@ -237,3 +237,7 @@ class MilestoneUpdate(BaseModel):
 
 class MilestoneIssueReorder(BaseModel):
     direction: Literal["up", "down", "top"]
+
+
+class ScheduleTaskStart(BaseModel):
+    replacement_ids: list[str] = Field(default_factory=list, max_length=100)

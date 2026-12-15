@@ -4,12 +4,11 @@ import { useTranslation } from "react-i18next";
 import { Plus, Clock, Flag, GanttChart as GanttIcon, LayoutGrid, CalendarDays } from "lucide-react";
 import api from "../api/client";
 import ScheduleReportDialog from "../components/schedule/ScheduleReportDialog";
-import { reorderMilestoneIssue, updateIssue } from "../api/issues";
+import ScheduleWorkspace from "../components/schedule/ScheduleWorkspace";
 import PageHeader from "../components/ui/PageHeader";
 import Segmented from "../components/ui/Segmented";
 import EmptyState from "../components/ui/EmptyState";
 import { CardsSkeleton } from "../components/ui/Skeleton";
-import GanttChart, { type GanttMilestone } from "../components/GanttChart";
 
 interface Milestone {
   id: string; name: string; description: string; start_date?: string | null; due_date: string | null;
@@ -40,8 +39,6 @@ export default function MilestonesPage() {
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({ name: "", description: "", start_date: "", due_date: "" });
 
-  const [scheduleVersion, setScheduleVersion] = useState(0);
-  const [gantt, setGantt] = useState<GanttMilestone[]>([]);
 
   const [toast, setToast] = useState("");
   const showToast = (msg: string) => { setToast(msg); setTimeout(() => setToast(""), 3000); };
@@ -59,14 +56,6 @@ export default function MilestonesPage() {
   };
 
   const filtered = milestones.filter(m => filter === "all" || m.status === filter);
-  useEffect(() => {
-    if (view !== "gantt" || loading) return;
-    let active = true;
-    Promise.all(milestones.filter(m => filter === "all" || m.status === filter)
-      .map(async m => ({ ...m, issues: (await api.get(`/milestones/${m.id}/issues`)).data })))
-      .then(data => { if (active) setGantt(data); }).catch(() => { if (active) showToast(t("common.error", "加载失败，请重试")); });
-    return () => { active = false; };
-  }, [view, filter, milestones, loading, scheduleVersion]);
 
   const counts = {
     all: milestones.length,
@@ -94,7 +83,7 @@ export default function MilestonesPage() {
                 { key: "gantt", label: <><GanttIcon size={13} />{t("milestones.gantt", "甘特图")}</> },
               ]}
             />
-            {view === "gantt" && <button disabled={!filtered.length} onClick={() => setShowReport(true)} className="btn btn-outline btn-sm">{t("schedule_report.generate", "生成报告")}</button>}
+            {view === "gantt" && <button disabled={!filtered.length} onClick={() => setShowReport(true)} className="btn btn-outline btn-sm">{t("schedule_report.open", "查看报告")}</button>}
             <button onClick={() => setShowForm(!showForm)} className="btn btn-primary btn-sm"><Plus size={14} />{t("milestone.new_milestone")}</button>
           </>
         }
@@ -145,17 +134,7 @@ export default function MilestonesPage() {
         />
       </div>
 
-      {loading ? <CardsSkeleton cards={6} /> : view === "gantt" ? <GanttChart milestones={gantt} onReorder={async (milestoneId, issueId, direction) => {
-          try {
-            const issues = await reorderMilestoneIssue(milestoneId, issueId, direction);
-            setGantt(previous => previous.map(item => item.id === milestoneId ? { ...item, issues } : item));
-            showToast(t("schedule.saved", "排期已保存"));
-          } catch { showToast(t("common.error", "保存失败，请重试")); }
-        }} onUpdate={async (issueId, patch) => {
-          await updateIssue(issueId, patch);
-          setScheduleVersion(previous => previous + 1);
-          showToast(t("schedule.saved", "排期已保存"));
-        }} /> : (
+      {loading ? <CardsSkeleton cards={6} /> : view === "gantt" ? <ScheduleWorkspace milestones={filtered} /> : (
         filtered.length === 0 ? (
           <div className="panel"><EmptyState icon={Flag} title={t("milestone.no_milestones")} /></div>
         ) : (
