@@ -24,6 +24,7 @@ from app.schemas.issue import (
     IssueCreate,
     IssueFilter,
     IssueUpdate,
+    validate_schedule_range,
 )
 from app.services import issue_service
 from app.services.notifications.base import NotificationEvent
@@ -157,6 +158,7 @@ async def list_issues(
             "closed_at": i.closed_at,
             "start_date": i.start_date,
             "due_date": i.due_date,
+            "time_estimate_ms": i.time_estimate_ms,
             "assignees": [a.model_dump() for a in assignees_map.get(i.id, [])],
         }
         data.append(d)
@@ -244,6 +246,13 @@ async def update_issue(
             status_code=403, detail="You do not have permission to modify this issue"
         )
 
+    start_date = data.start_date if "start_date" in data.model_fields_set else issue.start_date
+    due_date = data.due_date if "due_date" in data.model_fields_set else issue.due_date
+    try:
+        validate_schedule_range(start_date, due_date)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
     issue = await issue_service.update_issue(db, issue, data, changed_by=user.id)
     return _issue_detail(issue, await _build_assignees(db, issue.id))
 
@@ -281,6 +290,7 @@ def _issue_detail(issue, assignees: list):
         "closed_at": issue.closed_at,
         "start_date": issue.start_date,
         "due_date": issue.due_date,
+        "time_estimate_ms": issue.time_estimate_ms,
         "comments": [
             _comment_dict(c) for c in (issue.comments or []) if not getattr(c, "parent_id", None)
         ],

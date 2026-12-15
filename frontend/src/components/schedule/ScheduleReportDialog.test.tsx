@@ -1,0 +1,35 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { beforeEach, expect, it, vi } from 'vitest'
+import ScheduleReportDialog from './ScheduleReportDialog'
+const mocks = vi.hoisted(() => ({ post: vi.fn(), writeText: vi.fn() }))
+vi.mock('../../api/client', () => ({ default: { post: mocks.post } }))
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, fallback?: string) => fallback ?? key, i18n: { language: 'zh', resolvedLanguage: 'zh' } }) }))
+beforeEach(() => {
+ mocks.post.mockReset()
+ mocks.post.mockResolvedValue({ data: { title: '周排期汇报', content: '# 自动报告\n\n完成 50%', generated_at: '2026-12-15T10:00:00Z', start_date: '2026-12-01', end_date: '2026-12-31', milestone_name: 'Release' } })
+ Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: mocks.writeText.mockResolvedValue(undefined) } })
+})
+it('generates the chosen template and copies the edited report', async () => {
+ render(<ScheduleReportDialog milestones={[{ id: 'm', name: 'Release' }]} onClose={vi.fn()} />)
+ fireEvent.change(screen.getByLabelText('报告模板'), { target: { value: 'milestone_delivery' } })
+ fireEvent.change(screen.getByLabelText('开始日期'), { target: { value: '2026-12-01' } })
+ fireEvent.change(screen.getByLabelText('结束日期'), { target: { value: '2026-12-31' } })
+ fireEvent.click(screen.getByRole('button', { name: '生成报告' }))
+ expect(await screen.findByLabelText('报告内容')).toHaveValue('# 自动报告\n\n完成 50%')
+ expect(mocks.post).toHaveBeenCalledWith('/milestones/m/reports/generate', { template_key: 'milestone_delivery', start_date: '2026-12-01', end_date: '2026-12-31', language: 'zh' })
+ fireEvent.change(screen.getByLabelText('报告内容'), { target: { value: '# 修改后的报告' } })
+ fireEvent.click(screen.getByRole('button', { name: '复制报告' }))
+ await waitFor(() => expect(mocks.writeText).toHaveBeenCalledWith('# 修改后的报告'))
+ expect(screen.getByRole('link', { name: '下载 Markdown' })).toHaveAttribute('download', expect.stringContaining('.md'))
+})
+it('shows a failure without losing the input and rejects reversed dates', async () => {
+ mocks.post.mockRejectedValue(new Error('offline'))
+ render(<ScheduleReportDialog milestones={[{ id: 'm', name: 'Release' }]} onClose={vi.fn()} />)
+ fireEvent.click(screen.getByRole('button', { name: '生成报告' }))
+ expect(await screen.findByRole('alert')).toHaveTextContent('报告生成失败，请重试')
+ fireEvent.change(screen.getByLabelText('开始日期'), { target: { value: '2026-12-31' } })
+ fireEvent.change(screen.getByLabelText('结束日期'), { target: { value: '2026-12-01' } })
+ fireEvent.click(screen.getByRole('button', { name: '生成报告' }))
+ expect(screen.getByRole('alert')).toHaveTextContent('结束日期不能早于开始日期')
+ expect(mocks.post).toHaveBeenCalledTimes(1)
+})

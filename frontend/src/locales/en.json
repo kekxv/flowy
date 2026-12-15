@@ -738,7 +738,11 @@
     "overdue": "{{n}} days overdue",
     "closed": "closed",
     "open": "open",
-    "total": "total"
+    "total": "total",
+    "schedule_task": "Task / type / priority",
+    "no_schedule": "No milestone schedules to display",
+    "today": "Today",
+    "time_range": "Time range"
   },
   "chart_editor": {
     "bar": "Bar chart",
@@ -1076,5 +1080,52 @@
     "score": "Match {{score}}%",
     "feature": "Request",
     "bug": "Issue"
+  },
+  "schedule": {
+    "estimate_hours": "Estimated hours",
+    "estimate_hint": "Leave blank if not estimated",
+    "invalid_range": "Due date cannot be earlier than start date",
+    "estimate_short": "Estimate",
+    "actual_short": "Logged",
+    "remaining_short": "Remaining",
+    "not_estimated": "Not estimated",
+    "overdue_days": "Overdue {{count}} days",
+    "over_estimate": "Over by {{hours}}",
+    "unscheduled": "Unscheduled",
+    "move_up": "Move up",
+    "move_down": "Move down",
+    "move_top": "Move to top",
+    "edit": "Edit schedule",
+    "start_date": "Start date",
+    "due_date": "Due date",
+    "save": "Save schedule",
+    "saved": "Schedule saved",
+    "range": {
+      "month": "This month",
+      "quarter": "This quarter",
+      "all": "All dates"
+    }
+  },
+  "schedule_report": {
+    "title": "Generate schedule report",
+    "milestone": "Milestone",
+    "template": "Report template",
+    "weekly": "Weekly schedule report",
+    "delivery": "Milestone delivery report",
+    "risk": "Overdue and estimate risk register",
+    "language": "Report language",
+    "start": "Start date",
+    "end": "End date",
+    "generate": "Generate report",
+    "regenerate": "Regenerate",
+    "invalid_range": "End date cannot be earlier than start date",
+    "failed": "Report generation failed. Please retry.",
+    "scope": "Tasks overlap the selected dates. Unscheduled tasks are listed separately. Time is cumulative recorded work. You can edit the report; regeneration replaces the current content.",
+    "content": "Report content",
+    "preview": "Report preview",
+    "copy": "Copy report",
+    "copied": "Report copied",
+    "copy_failed": "Copy failed. Please copy the report text manually.",
+    "download": "Download Markdown"
   }
 }

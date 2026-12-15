@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, Column, ForeignKey, String, Table, Text
+from sqlalchemy import CheckConstraint, Column, ForeignKey, Index, Integer, String, Table, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -33,6 +33,8 @@ issue_milestones_table = Table(
         ForeignKey("milestones.id", ondelete="CASCADE"),
         primary_key=True,
     ),
+    Column("schedule_order", Integer, nullable=False, default=0, server_default="0"),
+    Index("ix_issue_milestones_milestone_order", "milestone_id", "schedule_order"),
 )
 
 

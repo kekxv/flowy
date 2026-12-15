@@ -738,7 +738,11 @@
     "overdue": "逾期 {{n}} 天",
     "closed": "已关闭",
     "open": "待处理",
-    "total": "总计"
+    "total": "总计",
+    "schedule_task": "任务 / 类型 / 优先级",
+    "no_schedule": "当前没有可显示的里程碑排期",
+    "today": "今天",
+    "time_range": "时间范围"
   },
   "chart_editor": {
     "bar": "柱状图",
@@ -1076,5 +1080,52 @@
     "score": "匹配度 {{score}}%",
     "feature": "需求",
     "bug": "问题"
+  },
+  "schedule": {
+    "estimate_hours": "预估工时（小时）",
+    "estimate_hint": "留空表示暂未预估",
+    "invalid_range": "截止日期不能早于开始日期",
+    "estimate_short": "预估",
+    "actual_short": "已用",
+    "remaining_short": "剩余",
+    "not_estimated": "未预估",
+    "overdue_days": "逾期 {{count}} 天",
+    "over_estimate": "超出 {{hours}}",
+    "unscheduled": "未排期",
+    "move_up": "上移",
+    "move_down": "下移",
+    "move_top": "移到队首",
+    "edit": "编辑排期",
+    "start_date": "开始日期",
+    "due_date": "截止日期",
+    "save": "保存排期",
+    "saved": "排期已保存",
+    "range": {
+      "month": "本月",
+      "quarter": "本季度",
+      "all": "全范围"
+    }
+  },
+  "schedule_report": {
+    "title": "生成排期报告",
+    "milestone": "里程碑",
+    "template": "报告模板",
+    "weekly": "周排期汇报",
+    "delivery": "里程碑交付报告",
+    "risk": "逾期与超支风险清单",
+    "language": "报告语言",
+    "start": "开始日期",
+    "end": "结束日期",
+    "generate": "生成报告",
+    "regenerate": "重新生成",
+    "invalid_range": "结束日期不能早于开始日期",
+    "failed": "报告生成失败，请重试",
+    "scope": "按计划日期交集统计，未排期任务单列；工时为任务累计已记录工时。生成后可编辑报告，重新生成将替换当前内容。",
+    "content": "报告内容",
+    "preview": "报告预览",
+    "copy": "复制报告",
+    "copied": "报告已复制",
+    "copy_failed": "复制失败，请手动复制报告内容",
+    "download": "下载 Markdown"
   }
 }

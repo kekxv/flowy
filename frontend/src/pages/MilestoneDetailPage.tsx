@@ -9,7 +9,7 @@ import EmptyState from "../components/ui/EmptyState";
 import { Skeleton } from "../components/ui/Skeleton";
 import { formatDate } from "../utils/time";
 
-interface IssueItem { id: string; title: string; status: string; priority: string; issue_type?: string; created_at: string; start_date?: string|null; due_date?: string|null; }
+interface IssueItem { id: string; title: string; status: string; priority: string; issue_type?: string; created_at: string; time_estimate_ms?: number; actual_time_ms?: number; start_date?: string|null; due_date?: string|null; }
 interface MilestoneData { id: string; name: string; description: string; start_date?: string|null; due_date: string|null; status: string; total_issues: number; closed_issues: number; progress: number; created_at: string; updated_at: string; owner_id?: string; }
 
 const daysLeft = (date: string|null) => { if (!date) return null; return Math.ceil((new Date(date).getTime()-Date.now())/86400000); };
@@ -188,6 +188,8 @@ export default function MilestoneDetailPage() {
                       <span className={`priority-${issue.priority} rounded-[4px] px-1.5 py-0.5 text-[10px] font-medium`}>{t(`issues.priority.${issue.priority}`)}</span>
                       <span>·</span>
                       <span>{formatDate(issue.created_at, i18n?.language)}</span>
+                      <span>· {t("schedule.estimate_short", "预估")} {((issue.time_estimate_ms ?? 0) / 3600000).toFixed(1)}h</span>
+                      <span>· {t("schedule.actual_short", "已用")} {((issue.actual_time_ms ?? 0) / 3600000).toFixed(1)}h</span>
                     </span>
                   </span>
                 </Link>

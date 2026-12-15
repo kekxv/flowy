@@ -3,6 +3,8 @@ import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Plus, Clock, Flag, GanttChart as GanttIcon, LayoutGrid, CalendarDays } from "lucide-react";
 import api from "../api/client";
+import ScheduleReportDialog from "../components/schedule/ScheduleReportDialog";
+import { reorderMilestoneIssue, updateIssue } from "../api/issues";
 import PageHeader from "../components/ui/PageHeader";
 import Segmented from "../components/ui/Segmented";
 import EmptyState from "../components/ui/EmptyState";
@@ -34,9 +36,11 @@ export default function MilestonesPage() {
   const filter: "all" | "open" | "closed" | "published" = filterValue === "open" || filterValue === "closed" || filterValue === "published" ? filterValue : "all";
   const [milestones, setMilestones] = useState<Milestone[]>([]);
   const [loading, setLoading] = useState(true);
+  const [showReport, setShowReport] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({ name: "", description: "", start_date: "", due_date: "" });
 
+  const [scheduleVersion, setScheduleVersion] = useState(0);
   const [gantt, setGantt] = useState<GanttMilestone[]>([]);
 
   const [toast, setToast] = useState("");
@@ -60,9 +64,9 @@ export default function MilestonesPage() {
     let active = true;
     Promise.all(milestones.filter(m => filter === "all" || m.status === filter)
       .map(async m => ({ ...m, issues: (await api.get(`/milestones/${m.id}/issues`)).data })))
-      .then(data => { if (active) setGantt(data); });
+      .then(data => { if (active) setGantt(data); }).catch(() => { if (active) showToast(t("common.error", "加载失败，请重试")); });
     return () => { active = false; };
-  }, [view, filter, milestones, loading]);
+  }, [view, filter, milestones, loading, scheduleVersion]);
 
   const counts = {
     all: milestones.length,
@@ -73,7 +77,7 @@ export default function MilestonesPage() {
 
   return (
     <div className="page-enter">
-      {toast && <div className="fixed left-1/2 top-4 z-50 -translate-x-1/2 rounded-[8px] border border-red-100 bg-red-50 px-3 py-2 text-[12px] text-red-600 shadow-sm">{toast}</div>}
+      {toast && <div role="status" className="fixed left-1/2 top-4 z-50 -translate-x-1/2 rounded-[8px] border border-red-100 bg-red-50 px-3 py-2 text-[12px] text-red-600 shadow-sm">{toast}</div>}
 
       <PageHeader
         icon={Flag}
@@ -90,10 +94,13 @@ export default function MilestonesPage() {
                 { key: "gantt", label: <><GanttIcon size={13} />{t("milestones.gantt", "甘特图")}</> },
               ]}
             />
+            {view === "gantt" && <button disabled={!filtered.length} onClick={() => setShowReport(true)} className="btn btn-outline btn-sm">{t("schedule_report.generate", "生成报告")}</button>}
             <button onClick={() => setShowForm(!showForm)} className="btn btn-primary btn-sm"><Plus size={14} />{t("milestone.new_milestone")}</button>
           </>
         }
       />
+
+      {showReport && <ScheduleReportDialog milestones={filtered} onClose={() => setShowReport(false)} />}
 
       {showForm && (
         <div className="panel mb-3 p-4">
@@ -138,7 +145,17 @@ export default function MilestonesPage() {
         />
       </div>
 
-      {loading ? <CardsSkeleton cards={6} /> : view === "gantt" ? <GanttChart milestones={gantt} /> : (
+      {loading ? <CardsSkeleton cards={6} /> : view === "gantt" ? <GanttChart milestones={gantt} onReorder={async (milestoneId, issueId, direction) => {
+          try {
+            const issues = await reorderMilestoneIssue(milestoneId, issueId, direction);
+            setGantt(previous => previous.map(item => item.id === milestoneId ? { ...item, issues } : item));
+            showToast(t("schedule.saved", "排期已保存"));
+          } catch { showToast(t("common.error", "保存失败，请重试")); }
+        }} onUpdate={async (issueId, patch) => {
+          await updateIssue(issueId, patch);
+          setScheduleVersion(previous => previous + 1);
+          showToast(t("schedule.saved", "排期已保存"));
+        }} /> : (
         filtered.length === 0 ? (
           <div className="panel"><EmptyState icon={Flag} title={t("milestone.no_milestones")} /></div>
         ) : (

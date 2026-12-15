@@ -1,6 +1,26 @@
-from pydantic import BaseModel, Field
+from datetime import datetime
+from typing import Literal
+
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.schemas.auth import UserResponse
+
+
+def validate_schedule_date(value: str | None) -> str | None:
+    if value is None:
+        return None
+    try:
+        parsed = datetime.strptime(value, "%Y-%m-%d")
+    except ValueError as exc:
+        raise ValueError("Dates must use YYYY-MM-DD and be valid calendar dates") from exc
+    if parsed.strftime("%Y-%m-%d") != value:
+        raise ValueError("Dates must use YYYY-MM-DD and be valid calendar dates")
+    return value
+
+
+def validate_schedule_range(start_date: str | None, due_date: str | None) -> None:
+    if start_date is not None and due_date is not None and due_date < start_date:
+        raise ValueError("Due date cannot be earlier than start date")
 
 
 class LabelResponse(BaseModel):
@@ -83,6 +103,7 @@ class IssueResponse(BaseModel):
     closed_at: str | None
     start_date: str | None = None
     due_date: str | None = None
+    time_estimate_ms: int = 0
 
     model_config = {"from_attributes": True}
 
@@ -110,6 +131,17 @@ class IssueCreate(BaseModel):
     milestone_ids: list[str] = Field(default_factory=list)
     start_date: str | None = None
     due_date: str | None = None
+    time_estimate_ms: int = Field(default=0, ge=0)
+
+    @field_validator("start_date", "due_date")
+    @classmethod
+    def validate_dates(cls, value: str | None) -> str | None:
+        return validate_schedule_date(value)
+
+    @model_validator(mode="after")
+    def validate_date_range(self):
+        validate_schedule_range(self.start_date, self.due_date)
+        return self
 
 
 class IssueUpdate(BaseModel):
@@ -126,6 +158,17 @@ class IssueUpdate(BaseModel):
     milestone_ids: list[str] | None = None
     start_date: str | None = None
     due_date: str | None = None
+    time_estimate_ms: int | None = Field(default=None, ge=0)
+
+    @field_validator("start_date", "due_date")
+    @classmethod
+    def validate_dates(cls, value: str | None) -> str | None:
+        return validate_schedule_date(value)
+
+    @model_validator(mode="after")
+    def validate_date_range(self):
+        validate_schedule_range(self.start_date, self.due_date)
+        return self
 
 
 class IssueFilter:
@@ -190,3 +233,7 @@ class MilestoneUpdate(BaseModel):
     status: str | None = Field(default=None, pattern=r"^(open|closed|published)$")
     owner_id: str | None = None
     status: str | None = None
+
+
+class MilestoneIssueReorder(BaseModel):
+    direction: Literal["up", "down", "top"]

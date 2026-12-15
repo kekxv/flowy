@@ -16,6 +16,8 @@ export default function IssueCreatePage() {
   const [issueType, setIssueType] = useState(searchParams.get("type") === "feature" ? "feature" : "bug");
   const [priority, setPriority] = useState("medium"); const [sub, setSub] = useState(false);
   const [startDate, setStartDate] = useState(""); const [dueDate, setDueDate] = useState("");
+  const [estimateHours, setEstimateHours] = useState("");
+  const [scheduleError, setScheduleError] = useState("");
   const [users, setUsers] = useState<Array<{id:string;username:string;display_name:string}>>([]);
   const [assignees, setAssignees] = useState<Array<{user_id:string;role:string;name:string}>>([]);
   const [roleOpen, setRoleOpen] = useState(false);
@@ -34,6 +36,8 @@ export default function IssueCreatePage() {
 
   const handle = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (startDate && dueDate && dueDate < startDate) { setScheduleError(t("schedule.invalid_range", "截止日期不能早于开始日期")); return; }
+    setScheduleError("");
     if (issueType === "feature" && assignees.length === 0) {
       alert(t("issues.feature_require_owner","需求必须指定一个负责人"));
       return;
@@ -41,7 +45,7 @@ export default function IssueCreatePage() {
     setSub(true);
     const issue = await createIssue({
       title, description: desc, issue_type: issueType, priority,
-      assignees: assignees.map(a => ({ user_id: a.user_id, role: a.role })), start_date: startDate || null, due_date: dueDate || null,
+      assignees: assignees.map(a => ({ user_id: a.user_id, role: a.role })), start_date: startDate || null, due_date: dueDate || null, time_estimate_ms: Math.round(Number(estimateHours) * 3600000),
     });
     setSub(false); navigate(`/issues/${issue.id}`);
   };
@@ -143,6 +147,8 @@ export default function IssueCreatePage() {
           </select>
         </div>
 
+        <label className="field"><span className="field-label">{t("schedule.estimate_hours", "预估工时（小时）")}</span><input aria-label={t("schedule.estimate_hours", "预估工时（小时）")} type="number" min="0" step="0.25" value={estimateHours} onChange={e => setEstimateHours(e.target.value)} className="input text-sm" /><span className="text-xs text-[var(--text-muted)]">{t("schedule.estimate_hint", "留空表示暂未预估")}</span></label>
+        {scheduleError && <p role="alert" className="text-sm text-red-600">{scheduleError}</p>}
         <div className="flex gap-3 pt-1">
           <button type="submit" disabled={sub} className="btn btn-primary">{sub ? t("common.loading") : t("common.create")}</button>
           <button type="button" onClick={() => navigate(-1)} className="btn btn-ghost">{t("common.cancel")}</button>

@@ -92,6 +92,68 @@ class TestIssueAPI:
         assert response.json()["due_date"] == "2026-08-15"
 
     @pytest.mark.asyncio
+    async def test_issue_estimate_is_saved_returned_and_updated(self, db_session, test_user, test_admin):
+        transport = _build_transport(db_session)
+        async with AsyncClient(transport=transport, base_url="http://test") as client:
+            headers = await _login(client)
+            created = await client.post(
+                "/api/v1/issues",
+                json={"title": "Estimated", "time_estimate_ms": 5_400_000},
+                headers=headers,
+            )
+            issue_id = created.json()["id"]
+            detail = await client.get(f"/api/v1/issues/{issue_id}", headers=headers)
+            updated = await client.put(
+                f"/api/v1/issues/{issue_id}",
+                json={"time_estimate_ms": 7_200_000},
+                headers=await _login(client, "admin"),
+            )
+
+        assert created.status_code == 201
+        assert created.json()["time_estimate_ms"] == 5_400_000
+        assert detail.json()["time_estimate_ms"] == 5_400_000
+        assert updated.status_code == 200
+        assert updated.json()["time_estimate_ms"] == 7_200_000
+
+    @pytest.mark.asyncio
+    async def test_issue_rejects_invalid_or_reversed_schedule_dates(self, db_session, test_user, test_admin):
+        transport = _build_transport(db_session)
+        async with AsyncClient(transport=transport, base_url="http://test") as client:
+            headers = await _login(client)
+            invalid = await client.post(
+                "/api/v1/issues",
+                json={"title": "Invalid date", "start_date": "2026-02-30"},
+                headers=headers,
+            )
+            reversed_create = await client.post(
+                "/api/v1/issues",
+                json={
+                    "title": "Reversed dates",
+                    "start_date": "2026-06-10",
+                    "due_date": "2026-06-09",
+                },
+                headers=headers,
+            )
+            created = await client.post(
+                "/api/v1/issues",
+                json={"title": "Existing schedule", "start_date": "2026-06-10", "due_date": "2026-06-20"},
+                headers=headers,
+            )
+            issue_id = created.json()["id"]
+            reversed_update = await client.put(
+                f"/api/v1/issues/{issue_id}",
+                json={"due_date": "2026-06-01"},
+                headers=await _login(client, "admin"),
+            )
+            unchanged = await client.get(f"/api/v1/issues/{issue_id}", headers=headers)
+
+        assert invalid.status_code == 422
+        assert reversed_create.status_code == 422
+        assert reversed_update.status_code == 422
+        assert unchanged.json()["start_date"] == "2026-06-10"
+        assert unchanged.json()["due_date"] == "2026-06-20"
+
+    @pytest.mark.asyncio
     async def test_wiki_upload_limit_endpoint_returns_configured_limit(
         self, db_session, test_user
     ):

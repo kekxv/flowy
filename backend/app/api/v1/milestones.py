@@ -1,18 +1,21 @@
 import logging
 import uuid
+from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import case, func, select
+from sqlalchemy import case, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.dispatcher import dispatch
 from app.database import get_db
 from app.dependencies import get_current_user
-from app.models.issue import Issue, issue_milestones_table
-from app.models.tracking import Milestone
+from app.models.issue import Issue, issue_assignees, issue_milestones_table
+from app.models.tracking import Milestone, TimeEntry
 from app.models.user import User
-from app.schemas.issue import MilestoneCreate, MilestoneUpdate
+from app.schemas.issue import MilestoneCreate, MilestoneIssueReorder, MilestoneUpdate
+from app.schemas.schedule_report import ScheduleReportRequest
 from app.services.notifications.base import NotificationEvent
+from app.services.schedule_report_service import render_schedule_report
 from app.utils.settings import get_frontend_url
 
 logger = logging.getLogger("uvicorn")
@@ -221,23 +224,147 @@ async def milestone_issues(
     db: AsyncSession = Depends(get_db),
     _user: User = Depends(get_current_user),
 ):
+    return await _milestone_issue_rows(db, milestone_id, user=_user)
+
+
+async def _milestone_issue_rows(
+    db: AsyncSession, milestone_id: str, user: User | None = None
+) -> list[dict]:
     result = await db.execute(
-        select(Issue)
+        select(Issue, issue_milestones_table.c.schedule_order)
         .join(issue_milestones_table, Issue.id == issue_milestones_table.c.issue_id)
         .where(issue_milestones_table.c.milestone_id == milestone_id)
-        .order_by(Issue.created_at.desc())
+        .order_by(
+            issue_milestones_table.c.schedule_order,
+            Issue.created_at,
+            Issue.id,
+        )
     )
-    issues = list(result.scalars().all())
+    rows = result.all()
+    issue_ids = [issue.id for issue, _ in rows]
+    actual_time_by_issue: dict[str, int] = {}
+    if issue_ids:
+        totals = await db.execute(
+            select(TimeEntry.issue_id, func.sum(TimeEntry.duration_ms))
+            .where(TimeEntry.issue_id.in_(issue_ids))
+            .group_by(TimeEntry.issue_id)
+        )
+        actual_time_by_issue = {issue_id: int(duration_ms or 0) for issue_id, duration_ms in totals}
+    roles_by_issue: dict[str, set[str]] = {}
+    if user and issue_ids:
+        roles = await db.execute(
+            select(issue_assignees.c.issue_id, issue_assignees.c.role).where(
+                issue_assignees.c.issue_id.in_(issue_ids),
+                issue_assignees.c.user_id == user.id,
+            )
+        )
+        for assigned_id, role in roles:
+            roles_by_issue.setdefault(assigned_id, set()).add(role)
     return [
         {
-            "id": i.id,
-            "title": i.title,
-            "status": i.status,
-            "priority": i.priority,
-            "issue_type": i.issue_type,
-            "start_date": i.start_date,
-            "due_date": i.due_date,
-            "created_at": i.created_at,
+            "id": issue.id,
+            "title": issue.title,
+            "status": issue.status,
+            "priority": issue.priority,
+            "issue_type": issue.issue_type,
+            "start_date": issue.start_date,
+            "due_date": issue.due_date,
+            "created_at": issue.created_at,
+            "schedule_order": schedule_order,
+            "time_estimate_ms": issue.time_estimate_ms,
+            "actual_time_ms": actual_time_by_issue.get(issue.id, 0),
+            "can_edit": bool(
+                user
+                and (
+                    user.role == "admin"
+                    or "project_lead" in roles_by_issue.get(issue.id, set())
+                    or (issue.issue_type == "feature" and roles_by_issue.get(issue.id))
+                )
+            ),
         }
-        for i in issues
+        for issue, schedule_order in rows
     ]
+
+
+@router.post("/{milestone_id}/issues/{issue_id}/reorder")
+async def reorder_milestone_issue(
+    milestone_id: str,
+    issue_id: str,
+    data: MilestoneIssueReorder,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    link = await db.execute(
+        select(issue_milestones_table.c.issue_id).where(
+            issue_milestones_table.c.milestone_id == milestone_id,
+            issue_milestones_table.c.issue_id == issue_id,
+        )
+    )
+    if link.first() is None:
+        raise HTTPException(status_code=404, detail="Issue is not in this milestone")
+
+    from app.api.v1.issues import _check_issue_permission
+
+    await _check_issue_permission(issue_id, user, db)
+
+    rows = await db.execute(
+        select(Issue, issue_milestones_table.c.schedule_order)
+        .join(issue_milestones_table, Issue.id == issue_milestones_table.c.issue_id)
+        .where(issue_milestones_table.c.milestone_id == milestone_id)
+        .order_by(
+            issue_milestones_table.c.schedule_order,
+            Issue.created_at,
+            Issue.id,
+        )
+    )
+    all_rows = list(rows.all())
+    terminal_statuses = {"closed", "resolved", "cancelled", "rejected"}
+    active = [row for row in all_rows if row[0].status not in terminal_statuses]
+    terminal = [row for row in all_rows if row[0].status in terminal_statuses]
+    index = next((i for i, row in enumerate(active) if row[0].id == issue_id), None)
+    if index is None:
+        raise HTTPException(status_code=409, detail="Terminal issues cannot be reordered")
+
+    current = active.pop(index)
+    if data.direction == "top":
+        active.insert(0, current)
+    elif data.direction == "up":
+        active.insert(max(index - 1, 0), current)
+    else:
+        active.insert(min(index + 1, len(active)), current)
+
+    for order, (issue, _) in enumerate(active + terminal):
+        await db.execute(
+            update(issue_milestones_table)
+            .where(
+                issue_milestones_table.c.milestone_id == milestone_id,
+                issue_milestones_table.c.issue_id == issue.id,
+            )
+            .values(schedule_order=order)
+        )
+    await db.commit()
+    return await _milestone_issue_rows(db, milestone_id, user=user)
+
+
+@router.post("/{milestone_id}/reports/generate")
+async def generate_milestone_report(
+    milestone_id: str,
+    data: ScheduleReportRequest,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    milestone = await db.get(Milestone, milestone_id)
+    if not milestone:
+        raise HTTPException(status_code=404, detail="Milestone not found")
+    rows = await _milestone_issue_rows(db, milestone_id, user=user)
+    now = datetime.now().astimezone()
+    return render_schedule_report(
+        milestone.name,
+        rows,
+        data.template_key,
+        data.start_date,
+        data.end_date,
+        data.language,
+        now.isoformat(),
+        now.date().isoformat(),
+    )

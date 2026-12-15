@@ -2,7 +2,7 @@ import logging
 from datetime import datetime
 from uuid import uuid4
 
-from sqlalchemy import and_, case, func, or_, select
+from sqlalchemy import and_, case, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -12,6 +12,7 @@ from app.models.issue import (
     Issue,
     Label,
     issue_assignees,
+    issue_milestones_table,
 )
 from app.models.tracking import IssueAssigneeLog, Milestone
 from app.models.user import User
@@ -21,6 +22,24 @@ from app.utils.settings import get_frontend_url
 
 logger = logging.getLogger("uvicorn")
 from app.services.notifications.base import NotificationEvent
+
+
+async def _append_milestone_links(db: AsyncSession, issue_id: str, milestone_ids: list[str]) -> None:
+    for milestone_id in milestone_ids:
+        last_order = await db.scalar(
+            select(func.max(issue_milestones_table.c.schedule_order)).where(
+                issue_milestones_table.c.milestone_id == milestone_id,
+                issue_milestones_table.c.issue_id != issue_id,
+            )
+        )
+        await db.execute(
+            update(issue_milestones_table)
+            .where(
+                issue_milestones_table.c.milestone_id == milestone_id,
+                issue_milestones_table.c.issue_id == issue_id,
+            )
+            .values(schedule_order=(last_order if last_order is not None else -1) + 1)
+        )
 
 
 async def list_issues(
@@ -123,6 +142,7 @@ async def create_issue(db: AsyncSession, data: IssueCreate, reporter_id: str) ->
         priority=data.priority,
         start_date=data.start_date,
         due_date=data.due_date,
+        time_estimate_ms=data.time_estimate_ms,
         reporter_id=reporter_id,
     )
     # Don't set issue.assignees via relationship - we'll insert manually below
@@ -136,6 +156,9 @@ async def create_issue(db: AsyncSession, data: IssueCreate, reporter_id: str) ->
 
     db.add(issue)
     await db.flush()
+
+    if data.milestone_ids:
+        await _append_milestone_links(db, issue.id, data.milestone_ids)
 
     # Insert assignees with roles directly via association table
     if data.assignees:
@@ -229,10 +252,12 @@ async def update_issue(
         )
         issue.priority = data.priority
 
-    if data.start_date is not None:
+    if "start_date" in data.model_fields_set:
         issue.start_date = data.start_date
-    if data.due_date is not None:
+    if "due_date" in data.model_fields_set:
         issue.due_date = data.due_date
+    if data.time_estimate_ms is not None:
+        issue.time_estimate_ms = data.time_estimate_ms
 
     if data.assignees is not None:
         # Get old assignees for logging
@@ -347,6 +372,9 @@ async def update_issue(
                     )
                 )
             issue.milestones = new_milestones
+            await db.flush()
+            if added_ms:
+                await _append_milestone_links(db, issue.id, [m.id for m in added_ms])
 
     await db.commit()
     await db.refresh(issue)

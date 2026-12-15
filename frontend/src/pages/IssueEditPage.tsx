@@ -13,11 +13,13 @@ export default function IssueEditPage() {
   const [title, setTitle] = useState(""); const [desc, setDesc] = useState("");
   const [status, setStatus] = useState(""); const [priority, setPriority] = useState("");
   const [startDate, setStartDate] = useState(""); const [dueDate, setDueDate] = useState("");
+  const [estimateHours, setEstimateHours] = useState("");
+  const [scheduleError, setScheduleError] = useState("");
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => { if(!id)return; getIssue(id).then(d=>{ setTitle(d.title); setDesc(d.description); setStatus(d.status); setPriority(d.priority); setStartDate(d.start_date || ""); setDueDate(d.due_date || ""); setLoading(false); }); }, [id]);
+  useEffect(() => { if(!id)return; getIssue(id).then(d=>{ setTitle(d.title); setDesc(d.description); setStatus(d.status); setPriority(d.priority); setEstimateHours(d.time_estimate_ms ? String(d.time_estimate_ms / 3600000) : ""); setStartDate(d.start_date || ""); setDueDate(d.due_date || ""); setLoading(false); }); }, [id]);
 
-  const handle = async (e: React.FormEvent) => { e.preventDefault(); if(!id)return; await updateIssue(id,{title,description:desc,status,priority,start_date:startDate || null,due_date:dueDate || null}); navigate(`/issues/${id}`, { state: { from: returnTo } }); };
+  const handle = async (e: React.FormEvent) => { e.preventDefault(); if(!id)return; if (startDate && dueDate && dueDate < startDate) { setScheduleError(t("schedule.invalid_range", "截止日期不能早于开始日期")); return; } setScheduleError(""); await updateIssue(id,{title,description:desc,status,priority,start_date:startDate || null,due_date:dueDate || null,time_estimate_ms:Math.round(Number(estimateHours) * 3600000)}); navigate(`/issues/${id}`, { state: { from: returnTo } }); };
 
   if (loading) return (
     <div className="panel mx-auto max-w-3xl space-y-3 p-5 page-enter">
@@ -63,6 +65,8 @@ export default function IssueEditPage() {
         </div>
         <div className="grid grid-cols-2 gap-4"><div><label className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1.5 block">Start date</label><input type="date" value={startDate} onChange={e=>setStartDate(e.target.value)} className="input text-sm"/></div><div><label className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1.5 block">{t("common.due_date", "Due date")}</label><input type="date" value={dueDate} onChange={e=>setDueDate(e.target.value)} className="input text-sm"/></div></div>
 
+        <label className="field"><span className="field-label">{t("schedule.estimate_hours", "预估工时（小时）")}</span><input aria-label={t("schedule.estimate_hours", "预估工时（小时）")} type="number" min="0" step="0.25" value={estimateHours} onChange={e => setEstimateHours(e.target.value)} className="input text-sm" /><span className="text-xs text-[var(--text-muted)]">{t("schedule.estimate_hint", "留空表示暂未预估")}</span></label>
+        {scheduleError && <p role="alert" className="text-sm text-red-600">{scheduleError}</p>}
         <div className="flex gap-3 pt-1">
           <button type="submit" className="btn btn-primary">{t("common.save")}</button>
           <button type="button" onClick={() => navigate(`/issues/${id}`, { state: { from: returnTo } })} className="btn btn-ghost">{t("common.cancel")}</button>

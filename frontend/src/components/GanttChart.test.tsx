@@ -1,0 +1,50 @@
+import { fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { expect, it, vi } from 'vitest'
+import GanttChart, { getScheduleRisk } from './GanttChart'
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, opts?: unknown) => typeof opts === 'string' ? opts : key, i18n: { language: 'zh-CN', resolvedLanguage: 'zh-CN' } }) }))
+const issue = { id: 'a', title: 'Export', status: 'open', issue_type: 'feature', priority: 'high', created_at: '2026-06-01', start_date: '2026-06-01', due_date: '2026-06-10', time_estimate_ms: 3600000, actual_time_ms: 7200000, schedule_order: 0, can_edit: true }
+it('keeps overdue days separate from estimate overrun and ignores terminal/zero estimates', () => {
+ expect(getScheduleRisk(issue, '2026-06-12')).toEqual({ overdueDays: 2, overEstimateMs: 3600000 })
+ expect(getScheduleRisk({ ...issue, status: 'closed' }, '2026-06-12')).toEqual({ overdueDays: 0, overEstimateMs: 0 })
+ expect(getScheduleRisk({ ...issue, due_date: '2026-06-12', time_estimate_ms: 0 }, '2026-06-12')).toEqual({ overdueDays: 0, overEstimateMs: 0 })
+})
+it('shows issue type, time summaries and editable queue controls', () => {
+ const onReorder = vi.fn()
+ render(<MemoryRouter><GanttChart milestones={[{ id: 'm', name: 'Release', issues: [issue, { ...issue, id: 'b', title: 'Other' }] }]} onReorder={onReorder} /></MemoryRouter>)
+ expect(screen.getAllByText('需求')).toHaveLength(2)
+ fireEvent.click(screen.getAllByRole('button', { name: '移到队首' })[1]!)
+ expect(onReorder).toHaveBeenCalledWith('m', 'b', 'top')
+ expect(screen.getByText('Export').parentElement?.parentElement?.textContent).toContain('预估 1h')
+ expect(screen.getByText('Export').parentElement?.parentElement?.textContent).toContain('已用 2h')
+})
+it('saves planned dates and estimate from the row editor', async () => {
+ const onUpdate = vi.fn().mockResolvedValue(undefined)
+ render(<MemoryRouter><GanttChart milestones={[{ id: 'm', name: 'Release', issues: [issue] }]} onUpdate={onUpdate} /></MemoryRouter>)
+ fireEvent.click(screen.getByRole('button', { name: '编辑排期' }))
+ fireEvent.change(screen.getByLabelText('开始日期'), { target: { value: '2026-06-02' } })
+ fireEvent.change(screen.getByLabelText('预估工时（小时）'), { target: { value: '2.5' } })
+ fireEvent.click(screen.getByRole('button', { name: '保存排期' }))
+ expect(onUpdate).toHaveBeenCalledWith('a', { start_date: '2026-06-02', due_date: '2026-06-10', time_estimate_ms: 9000000 })
+})
+it('marks undated issues unscheduled and never draws a fabricated plan bar', () => {
+ const { container } = render(<MemoryRouter><GanttChart milestones={[{ id: 'm', name: 'Release', issues: [{ ...issue, start_date: null, due_date: null, can_edit: false }] }]} /></MemoryRouter>)
+ expect(screen.getByText('未排期')).toBeInTheDocument()
+ expect(container.querySelector('[data-testid="issue-bar-a"]')).not.toBeInTheDocument()
+ expect(container.innerHTML).not.toContain('NaN')
+})
+
+it('shows actual work even when no estimate was entered', () => {
+ render(<MemoryRouter><GanttChart milestones={[{ id: 'm', name: 'Release', issues: [{ ...issue, time_estimate_ms: 0 }] }]} /></MemoryRouter>)
+ expect(screen.getByText('Export').parentElement?.parentElement?.textContent).toContain('已用 2h')
+})
+it('includes the last day of the month and clamps bars to the selected range', () => {
+ vi.useFakeTimers()
+ vi.setSystemTime(new Date('2026-06-15T12:00:00'))
+ try {
+  const { container } = render(<MemoryRouter><GanttChart milestones={[{ id: 'm', name: 'Release', issues: [{ ...issue, start_date: '2026-06-30', due_date: '2026-06-30' }] }]} /></MemoryRouter>)
+  const bar = container.querySelector<HTMLElement>('[data-testid="issue-bar-a"]')!
+  expect(parseFloat(bar.style.width)).toBeGreaterThan(0)
+  expect(parseFloat(bar.style.left) + parseFloat(bar.style.width)).toBeLessThanOrEqual(100.001)
+ } finally { vi.useRealTimers() }
+})

@@ -25,6 +25,7 @@ export interface IssueData {
   closed_at: string | null;
   start_date: string | null;
   due_date: string | null;
+  time_estimate_ms: number;
 }
 
 export interface LabelData {
@@ -55,6 +56,7 @@ export async function createIssue(data: {
   milestone_ids?: string[];
   start_date?: string | null;
   due_date?: string | null;
+  time_estimate_ms?: number;
 }): Promise<IssueData> {
   const res = await api.post("/issues", data);
   return res.data;
@@ -95,4 +97,9 @@ export async function updateLabel(id: string, data: Record<string, unknown>): Pr
 
 export async function deleteLabel(id: string): Promise<void> {
   await api.delete(`/labels/${id}`);
+}
+
+export async function reorderMilestoneIssue(milestoneId: string, issueId: string, direction: "up" | "down" | "top") {
+  const res = await api.post(`/milestones/${milestoneId}/issues/${issueId}/reorder`, { direction });
+  return res.data;
 }
