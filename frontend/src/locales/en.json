@@ -1062,5 +1062,19 @@
     "replying": "Replying",
     "markdown_hint": "Markdown supported. Drag attachments here.",
     "reply": "Reply"
+  },
+  "recommendations": {
+    "title": "Related content",
+    "hint": "Matched automatically by content",
+    "loading": "Finding similar content…",
+    "error": "Related content could not be loaded",
+    "retry": "Retry",
+    "wiki": "Similar knowledge",
+    "issues": "Related issues / requests",
+    "empty_wiki": "No matching knowledge yet",
+    "empty_issues": "No matching issues or requests yet",
+    "score": "Match {{score}}%",
+    "feature": "Request",
+    "bug": "Issue"
   }
 }

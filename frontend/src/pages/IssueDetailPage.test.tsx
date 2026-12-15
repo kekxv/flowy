@@ -34,17 +34,34 @@ vi.mock("../store/authStore", () => ({
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
-    t: (key: string, fallback?: string) => ({
+    t: (key: string, fallback?: string | object) => ({
       "comment_status.invalid": "无效",
       "comment_status.outdated": "已过时",
       "comment_status.duplicate": "重复",
       "comment_status.resolved": "已解决",
       "comment_status.valid": "有效",
-    }[key] ?? fallback ?? key),
+    }[key] ?? (typeof fallback === "string" ? fallback : key)),
   }),
 }))
 
 describe("IssueDetailPage", () => {
+  it.each(["bug", "feature"])("recommends knowledge in a %s detail page", async issueType => {
+    apiMocks.get.mockImplementation((url: string) => Promise.resolve({ data:
+      url === "/issues/issue-0001" ? {
+        id: "issue-0001", title: "Authentication timeout", issue_type: issueType, status: "open",
+        priority: "medium", created_at: "2026-10-15T00:00:00", description: "Token refresh expired",
+        reporter: { id: "other", display_name: "Reporter" }, assignees: [], labels: [], milestone_ids: [],
+      } : url === "/issues/issue-0001/recommendations" ? {
+        wiki: [{ id: "auth-guide", title: "Authentication troubleshooting guide", score: 72, matched_terms: ["authentication", "token"] }],
+      } : [],
+    }))
+    render(<MemoryRouter initialEntries={["/issues/issue-0001"]}>
+      <Routes><Route path="/issues/:id" element={<IssueDetailPage />} /></Routes>
+    </MemoryRouter>)
+    expect(await screen.findByRole("link", { name: /Authentication troubleshooting guide/ })).toHaveAttribute("href", "/wiki/auth-guide")
+    expect(apiMocks.get).toHaveBeenCalledWith("/issues/issue-0001/recommendations")
+  })
+
   it.each([
     [[{ id: "viewer", role: "member" }], true],
     [[{ id: "other", role: "member" }], false],

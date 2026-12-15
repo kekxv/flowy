@@ -27,6 +27,7 @@ from app.schemas.issue import (
 )
 from app.services import issue_service
 from app.services.notifications.base import NotificationEvent
+from app.services.recommendation_service import recommend_wiki_for_issue
 from app.utils.settings import get_frontend_url
 
 logger = logging.getLogger("uvicorn")
@@ -182,6 +183,18 @@ async def get_issue(
     if not issue:
         raise HTTPException(status_code=404, detail="Issue not found")
     return _issue_detail(issue, await _build_assignees(db, issue.id))
+
+
+@router.get("/{issue_id}/recommendations")
+async def issue_recommendations(
+    issue_id: str,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    issue = await issue_service.get_issue(db, issue_id)
+    if not issue:
+        raise HTTPException(status_code=404, detail="Issue not found")
+    return {"wiki": await recommend_wiki_for_issue(db, issue, user.id, user.role == "admin")}
 
 
 @router.put("/{issue_id}")

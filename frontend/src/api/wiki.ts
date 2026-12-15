@@ -18,6 +18,24 @@ export interface WikiPageData {
   collaborator_ids: string[];
 }
 
+export interface WikiRecommendation {
+  id: string;
+  title: string;
+  summary?: string;
+  tags?: string;
+  score: number;
+  matched_terms: string[];
+}
+
+export interface IssueRecommendation {
+  id: string;
+  title: string;
+  issue_type: string;
+  status: string;
+  score: number;
+  matched_terms: string[];
+}
+
 export interface WikiCollaboratorData {
   user_id: string;
   username: string;

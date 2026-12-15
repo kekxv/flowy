@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Link, useParams, useNavigate, useLocation } from "react-router-dom";
 import ImagePreviewMarkdown from "../components/ImagePreviewMarkdown";
 import WikiLivePreview from "../components/wiki/WikiLivePreview";
+import AutomaticRelations from "../components/AutomaticRelations";
 import Segmented from "../components/ui/Segmented";
 import EmptyState from "../components/ui/EmptyState";
 import {
@@ -24,7 +25,6 @@ import {
   ListTree,
   ChevronRight,
   Star,
-  FileText,
   Share2,
   Link2,
   Smartphone,
@@ -38,7 +38,6 @@ import {
   removeCollaborator,
   uploadWikiFile,
   getWikiUploadLimit,
-  listWikiPages,
   createWikiShareLink,
   type WikiPageData,
   type WikiCollaboratorData,
@@ -86,7 +85,6 @@ export default function WikiDetailPage() {
   const [activeHeading, setActiveHeading] = useState("");
   const [tocOpen, setTocOpen] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [related, setRelated] = useState<WikiPageData[]>([]);
 
   // Temporary read-only share link (same mechanism as the bot detail link).
   const [shareOpen, setShareOpen] = useState(false);
@@ -159,23 +157,6 @@ export default function WikiDetailPage() {
     scroller.addEventListener("scroll", compute, { passive: true });
     return () => scroller.removeEventListener("scroll", compute);
   }, [outline]);
-
-  // Pages sharing a tag with the current one.
-  useEffect(() => {
-    if (!page) { setRelated([]); return; }
-    const firstTag = (page.tags || "").split(",").map(tag => tag.trim()).filter(Boolean)[0];
-    if (!firstTag) { setRelated([]); return; }
-    let alive = true;
-    (async () => {
-      try {
-        const res = await listWikiPages({ tag: firstTag, per_page: 6 });
-        if (alive) setRelated(res.data.filter(item => item.id !== page.id).slice(0, 4));
-      } catch {
-        if (alive) setRelated([]);
-      }
-    })();
-    return () => { alive = false; };
-  }, [page?.id, page?.tags]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const isOwner = page && currentUser && page.owner_id === currentUser.id;
   const isCollaborator =
@@ -865,31 +846,7 @@ export default function WikiDetailPage() {
         )}
       </div>
 
-      {/* Related pages */}
-      {related.length > 0 && !editing && (
-        <div className="panel overflow-hidden">
-          <div className="panel-head">
-            <h2 className="panel-title"><FileText size={12} />{t("wiki.related", "相关页面")}</h2>
-            <Link to={`/wiki?tag=${encodeURIComponent(tagList[0] ?? "")}`} className="text-[11px] text-[var(--primary)] hover:underline">
-              {t("wiki.more_with_tag", "更多同标签页面")}
-            </Link>
-          </div>
-          <div className="divide-y divide-[var(--border-light)]">
-            {related.map(item => (
-              <Link
-                key={item.id}
-                to={`/wiki/${item.id}`}
-                state={{ from: location.pathname + location.search }}
-                className="group flex items-center gap-2 px-4 py-2.5 transition-colors hover:bg-[var(--bg-hover)]"
-              >
-                <BookOpen size={13} className="shrink-0 text-[var(--text-faint)] transition-colors group-hover:text-[var(--primary)]" />
-                <span className="truncate text-[12.5px] text-[var(--text-secondary)] transition-colors group-hover:text-[var(--primary)]">{item.title}</span>
-                <span className="ml-auto shrink-0 text-[10.5px] text-[var(--text-faint)]">{item.owner_display_name || item.owner_name}</span>
-              </Link>
-            ))}
-          </div>
-        </div>
-      )}
+      {!editing && <AutomaticRelations source="wiki" sourceId={page.id} revision={page.updated_at} />}
 
       {/* Share link dialog */}
       {shareOpen && (

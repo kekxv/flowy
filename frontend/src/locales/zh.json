@@ -1062,5 +1062,19 @@
     "replying": "回复中",
     "markdown_hint": "支持 Markdown，附件可直接拖入",
     "reply": "回复"
+  },
+  "recommendations": {
+    "title": "自动关联",
+    "hint": "根据内容相似度筛选",
+    "loading": "正在查找相似内容…",
+    "error": "暂时无法加载关联内容",
+    "retry": "重试",
+    "wiki": "相似知识",
+    "issues": "相关问题 / 需求",
+    "empty_wiki": "暂无匹配的知识",
+    "empty_issues": "暂无匹配的问题或需求",
+    "score": "匹配度 {{score}}%",
+    "feature": "需求",
+    "bug": "问题"
   }
 }

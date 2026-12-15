@@ -21,6 +21,7 @@ from app.schemas.wiki import (
     WikiShareCreate,
 )
 from app.services import wiki_service
+from app.services.recommendation_service import recommend_for_wiki
 from app.services.temporary_bot_detail_service import TemporaryBotDetailService
 from app.services.wechat_work_bot.attachment_names import (
     STORAGE_SUFFIX,
@@ -33,6 +34,18 @@ from app.utils.settings import get_frontend_url
 logger = logging.getLogger("uvicorn")
 
 router = APIRouter(prefix="/wiki", tags=["wiki"])
+
+
+@router.get("/{page_id}/recommendations")
+async def wiki_recommendations(
+    page_id: str,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    page = await wiki_service.get_page_for_user(db, page_id, user.id, is_admin=user.role == "admin")
+    if not page:
+        raise HTTPException(status_code=404, detail="Wiki page not found")
+    return await recommend_for_wiki(db, page, user.id, user.role == "admin")
 
 DEFAULT_UPLOAD_SIZE = 5 * 1024 * 1024  # 5MB fallback
 async def _get_upload_limit(db: AsyncSession) -> int:

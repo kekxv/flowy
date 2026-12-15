@@ -11,6 +11,7 @@ import { Skeleton } from "../components/ui/Skeleton";
 import MarkdownEditor from "../components/MarkdownEditor";
 import { extractCommentAttachments } from "../utils/commentAttachments";
 import { timeAgo, formatDate, formatDateTime } from "../utils/time";
+import AutomaticRelations from "../components/AutomaticRelations";
 
 export default function IssueDetailPage() {
   const {id}=useParams<{id:string}>(); const {t, i18n}=useTranslation();
@@ -273,6 +274,8 @@ export default function IssueDetailPage() {
                 : <p className="text-[12.5px] text-[var(--text-faint)]">{t("detail.empty_description","暂无描述")}</p>}
             </div>
           </div>
+
+          <div className="mt-3"><AutomaticRelations source="issues" sourceId={issue.id} revision={issue.updated_at} /></div>
 
           {/* 动态 / 关联 / 附件：次要信息 */}
           <div className="panel mt-3 overflow-hidden">
