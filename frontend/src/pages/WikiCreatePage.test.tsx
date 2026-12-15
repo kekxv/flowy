@@ -1,8 +1,10 @@
 import { fireEvent, render, screen } from "@testing-library/react"
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom"
-import { expect, it, vi } from "vitest"
+import { afterEach, expect, it, vi } from "vitest"
 
 import WikiCreatePage from "./WikiCreatePage"
+
+afterEach(() => vi.unstubAllGlobals())
 
 const wikiMocks = vi.hoisted(() => ({
   createWikiPage: vi.fn(),
@@ -32,6 +34,7 @@ it("provides a Markdown summary input", () => {
 })
 
 it("keeps a phone-sized preview in sync with the wiki editor", () => {
+  vi.stubGlobal("innerWidth", 1440)
   wikiMocks.getWikiUploadLimit.mockResolvedValue({ limit: 5 * 1024 * 1024, limit_mb: 5 })
   render(<MemoryRouter><WikiCreatePage /></MemoryRouter>)
 
@@ -43,11 +46,21 @@ it("keeps a phone-sized preview in sync with the wiki editor", () => {
   expect(preview).toHaveTextContent("Phone preview")
   expect(preview).toHaveTextContent("A short summary")
   expect(preview).toHaveTextContent("Live content")
+  expect(preview.parentElement).toBe(document.body)
 
   const header = preview.querySelector("header")!
   fireEvent.pointerDown(header, { pointerId: 1, clientX: 10, clientY: 10 })
   fireEvent.pointerMove(header, { pointerId: 1, clientX: 110, clientY: 130 })
   expect(preview).toHaveStyle({ left: "100px", top: "120px" })
+
+  // Crossing into the narrow layout must discard floating coordinates and
+  // return the preview to the editor, even after it has been dragged.
+  vi.stubGlobal("innerWidth", 800)
+  fireEvent(window, new Event("resize"))
+  const inlinePreview = screen.getByRole("complementary", { name: "手机页面实时预览" })
+  expect(inlinePreview.closest(".wiki-editor-layout")).toBeInTheDocument()
+  expect(inlinePreview.style.left).toBe("")
+  expect(inlinePreview.style.top).toBe("")
 })
 
 it("returns to the filtered wiki list when canceling creation", () => {

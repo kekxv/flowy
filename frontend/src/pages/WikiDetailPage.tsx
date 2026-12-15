@@ -639,7 +639,7 @@ export default function WikiDetailPage() {
         </div>
       )}
 
-      <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_212px]">
+      <div className={`grid gap-3 ${!editing && outline.length > 1 ? "xl:grid-cols-[minmax(0,1fr)_212px]" : ""}`}>
         {/* Content */}
         <div ref={contentRef} className="panel min-w-0 p-4 sm:p-6">
           {editing ? (
@@ -664,7 +664,7 @@ export default function WikiDetailPage() {
                 </label>
                 <div className="overflow-hidden rounded-lg border border-[var(--border)]">
                   {/* Upload toolbar */}
-                  <div className="flex items-center gap-1 border-b border-[var(--border-light)] bg-[var(--bg-muted)] px-2 py-1.5">
+                  <div className="flex flex-wrap items-center gap-1 border-b border-[var(--border-light)] bg-[var(--bg-muted)] px-2 py-1.5">
                     <input
                       ref={imageInputRef}
                       type="file"
@@ -704,7 +704,7 @@ export default function WikiDetailPage() {
                     <span className="text-[10px] text-[var(--text-muted)]">
                       {t("wiki.max_size", `Max {{mb}}MB`, { mb: uploadLimitMb })}
                     </span>
-                    <div className="ml-2">
+                    <div className="ml-auto flex flex-wrap items-center justify-end gap-1">
                       <button
                         type="button"
                         aria-pressed={livePreviewOpen}

@@ -115,10 +115,11 @@ class MessageParser:
         return text
 
     def _strip_bot_mention(self, text: str) -> str:
-        """Strip @bot mention from text (at start or end)."""
+        """Strip leading @mentions so commands can follow any mention order."""
         text = text.strip()
-        # @bot at start: "@bot /cmd" → "/cmd"
-        match = re.match(r'^@\S+\s+(.*)', text, re.DOTALL)
+        # Group messages may begin with several mentions, e.g.
+        # "@alice @bot /help". Remove the whole mention prefix.
+        match = re.match(r'^(?:@\S+\s+)+(.+)$', text, re.DOTALL)
         if match:
             return match.group(1).strip()
         # @bot at end: "/cmd @bot" → "/cmd"

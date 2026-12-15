@@ -280,7 +280,7 @@ export default function WikiCreatePage() {
           </label>
           <div className="overflow-hidden rounded-[8px] border border-[var(--border)]">
             {/* Toolbar */}
-            <div className="flex items-center gap-1 border-b border-[var(--border-light)] bg-[var(--bg-muted)] px-2 py-1.5">
+            <div className="flex flex-wrap items-center gap-1 border-b border-[var(--border-light)] bg-[var(--bg-muted)] px-2 py-1.5">
               <input
                 ref={imageInputRef}
                 type="file"
@@ -320,7 +320,7 @@ export default function WikiCreatePage() {
               <span className="text-[10px] text-[var(--text-muted)]">
                 {t("wiki.max_size", `Max {{mb}}MB`, { mb: uploadLimitMb })}
               </span>
-              <div className="ml-2">
+              <div className="ml-auto flex flex-wrap items-center justify-end gap-1">
                 <button
                   type="button"
                   aria-pressed={livePreviewOpen}

@@ -164,3 +164,30 @@ async def test_quoted_file_results_are_rerun_instead_of_echoed(db_session):
     assert handler.call_args.args[0] == ["terminal-exam", "-tmri"]
     response = service._client.reply_markdown.call_args.args[1]
     assert "fresh.zip" in response
+
+
+@pytest.mark.asyncio
+async def test_quoted_file_results_handle_natural_resend_wording_with_mentions(db_session):
+    db_session.add(WeChatWorkBotUser(wechat_user_id="wx-share", role="viewer"))
+    await db_session.commit()
+    quoted = (
+        "📁 找到 4 个匹配「IDInterface」的文件：\n"
+        "1. IDInterface1.0.26.121120261211081617.zip"
+    )
+    incoming = frame("@钟凯 @AI智能助理 这个发多一次", quote=quoted, chattype="group")
+    incoming["body"]["mentioned_list"] = ["wx-colleague", "bot-123"]
+
+    service = WeChatWorkBotService()
+    service._bot_id = "bot-123"
+    service._client = AsyncMock()
+    handler = AsyncMock(return_value="📁 找到 **1** 个匹配「IDInterface」的文件：\n\n1. **fresh.zip**")
+    with (
+        patch("app.services.wechat_work_bot.service.async_session", lambda: session_context(db_session)),
+        patch("app.services.wechat_work_bot.handlers.CommandHandlers.handle_file", handler),
+    ):
+        await service.handle_message(incoming)
+
+    handler.assert_awaited_once()
+    assert handler.call_args.args[0] == ["IDInterface"]
+    assert "fresh.zip" in service._client.reply_markdown.call_args.args[1]
+    assert service._client.reply_text.call_count == 0

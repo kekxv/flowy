@@ -106,6 +106,16 @@ def test_oversized_quoted_numbers_do_not_crash_message_parser():
     assert context.extracted_numbers == []
 
 
+def test_message_parser_strips_multiple_leading_mentions_before_command():
+    from app.services.wechat_work_bot.message_parser import MessageParser
+
+    context = MessageParser().extract_context({
+        'body': {'text': {'content': '@钟凯 @AI智能助理 /help'}}
+    })
+
+    assert context.text == '/help'
+
+
 @pytest.mark.asyncio
 async def test_new_command_replaces_stale_numeric_selections(db_session, test_user):
     from contextlib import asynccontextmanager

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { createPortal } from "react-dom";
 import { Smartphone, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import ImagePreviewMarkdown from "../ImagePreviewMarkdown";
@@ -15,8 +16,23 @@ export default function WikiLivePreview({ title, summary, content, onClose }: Wi
   const panelRef = useRef<HTMLElement>(null);
   const dragRef = useRef<{ offsetX: number; offsetY: number; pointerId: number } | null>(null);
   const [position, setPosition] = useState<{ x: number; y: number } | null>(null);
+  const [floating, setFloating] = useState(() => window.innerWidth >= 1100);
+
+  useEffect(() => {
+    const updateLayout = () => {
+      const desktop = window.innerWidth >= 1100;
+      setFloating(desktop);
+      if (!desktop) {
+        dragRef.current = null;
+        setPosition(null);
+      }
+    };
+    window.addEventListener("resize", updateLayout);
+    return () => window.removeEventListener("resize", updateLayout);
+  }, []);
 
   const startDrag = (event: ReactPointerEvent<HTMLElement>) => {
+    if (!floating) return;
     if ((event.target as HTMLElement).closest("button")) return;
     const panel = panelRef.current;
     if (!panel) return;
@@ -51,7 +67,7 @@ export default function WikiLivePreview({ title, summary, content, onClose }: Wi
     return () => window.removeEventListener("resize", keepInViewport);
   }, [hasManualPosition]);
 
-  return (
+  const panel = (
     <aside ref={panelRef} style={position ? { left: position.x, top: position.y, right: "auto", transform: "none" } : undefined} className="wiki-live-preview" aria-label={t("wiki.live_preview_title", "手机页面实时预览")}>
       <header
         className="wiki-live-preview-header"
@@ -84,4 +100,8 @@ export default function WikiLivePreview({ title, summary, content, onClose }: Wi
       </div>
     </aside>
   );
+
+  // Fixed coordinates must be relative to the viewport, including while an
+  // ancestor is transformed by the page entrance animation.
+  return floating ? createPortal(panel, document.body) : panel;
 }
