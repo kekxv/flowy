@@ -13,8 +13,10 @@ TERMINAL = {"resolved", "closed", "cancelled", "rejected"}
 
 def _cell(text: str) -> str:
     return re.sub(
-        r"([\\`*_{}\[\]<>])", r"\\\1", text.replace("\n", " ").replace("\r", " ")
-    ).replace("|", "\\|")
+        r"([\\`*_{}\[\]()#+.!|<>~])",
+        r"\\\1",
+        text.replace("\n", " ").replace("\r", " "),
+    )
 
 
 def render_schedule_report(
