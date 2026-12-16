@@ -1141,6 +1141,8 @@
     "manage_people": "Manage assignees",
     "defer": "Defer one",
     "start_insert": "Jump the queue and start",
+    "quick_start": "Start and prioritize",
+    "duration_days": "Scheduled days",
     "capacity_title": "Choose replacement tasks",
     "capacity_error": "This person already has 3 active tasks. Choose tasks to return to the queue.",
     "replace_required": "Choose at least {{count}}",

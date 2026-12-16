@@ -30,7 +30,7 @@ export default function MilestonesPage() {
     if (value) next.set(key, value); else next.delete(key);
     return next;
   });
-  const view: "cards" | "gantt" = sp.get("view") === "gantt" ? "gantt" : "cards";
+  const view: "cards" | "gantt" = sp.get("view") === "cards" ? "cards" : "gantt";
   const filterValue = sp.get("filter");
   const filter: "all" | "open" | "closed" | "published" = filterValue === "open" || filterValue === "closed" || filterValue === "published" ? filterValue : "all";
   const [milestones, setMilestones] = useState<Milestone[]>([]);
@@ -77,7 +77,7 @@ export default function MilestonesPage() {
             <Segmented
               ariaLabel={t("milestones.view", "视图")}
               value={view}
-              onChange={v => updateQuery("view", v === "gantt" ? "gantt" : "")}
+              onChange={v => updateQuery("view", v === "cards" ? "cards" : "")}
               items={[
                 { key: "cards", label: <><LayoutGrid size={13} />{t("milestones.cards", "卡片")}</> },
                 { key: "gantt", label: <><GanttIcon size={13} />{t("milestones.gantt", "甘特图")}</> },

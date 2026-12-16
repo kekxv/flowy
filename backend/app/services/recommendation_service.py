@@ -18,6 +18,7 @@ _LINK = re.compile(r"!?\[([^\]]*)\]\([^)]*\)")
 _URL = re.compile(r"(?:https?://|/api/)[^\s)]+")
 _GENERIC = {"问题", "需求", "知识", "文档", "页面", "处理", "方法", "解决", "方式", "the", "and", "for", "with", "this", "that", "from"}
 _CANDIDATE_LIMIT = 200
+_MIN_RECOMMENDATION_SCORE = 0.5
 
 
 def _terms(text: str | None) -> set[str]:
@@ -48,6 +49,11 @@ def _similarity(source: Counter, candidate: Counter) -> tuple[float, list[str]]:
     return score, matches
 
 
+def _score_percent(score: float) -> int:
+    # Once a raw score clears 50%, keep the displayed integer above 50 as well.
+    return math.ceil(score * 100)
+
+
 def _candidate_order(columns, source: Counter):
     # Filter before limiting: an older relevant page must beat recent noise.
     # Cap the SQL predicate size, preferring title and tag terms.
@@ -69,8 +75,8 @@ async def _wiki_recommendations(db, source, user_id, is_admin, exclude_id=None, 
     items = []
     for page in rows:
         score, matches = _similarity(source, _profile(page.title, page.summary, page.tags, page.content))
-        if score >= 0.15:
-            items.append({"id": page.id, "title": page.title, "score": round(score * 100), "matched_terms": matches})
+        if score > _MIN_RECOMMENDATION_SCORE:
+            items.append({"id": page.id, "title": page.title, "score": _score_percent(score), "matched_terms": matches})
     return sorted(items, key=lambda item: (-item["score"], item["id"]))[:limit]
 
 
@@ -97,9 +103,9 @@ async def recommend_for_wiki(
     issues = []
     for issue in rows:
         score, matches = _similarity(source, _profile(issue.title, tags=issue.tags, content=issue.description))
-        if score >= 0.15:
+        if score > _MIN_RECOMMENDATION_SCORE:
             issues.append({"id": issue.id, "title": issue.title, "issue_type": issue.issue_type, "status": issue.status,
-                           "score": round(score * 100), "matched_terms": matches})
+                           "score": _score_percent(score), "matched_terms": matches})
     return {"wiki": wiki, "issues": sorted(issues, key=lambda item: (-item["score"], item["id"]))[:limit]}
 
 

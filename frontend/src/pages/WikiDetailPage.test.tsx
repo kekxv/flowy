@@ -156,7 +156,7 @@ describe("WikiDetailPage", () => {
     expect(screen.getByDisplayValue("https://flowy.example/#/public/bot-details/share-token")).toBeInTheDocument()
   })
 
-  it("shows automatically recommended related wiki pages and issues", async () => {
+  it("shows only automatically related content above the 50% threshold", async () => {
     wikiMocks.getWikiPage.mockResolvedValue({
       collaborator_ids: [], content: "## Authentication", created_at: "2026-08-05T00:00:00", id: "wiki-page",
       is_public: true, owner_display_name: "Owner", owner_id: "admin-user", owner_name: "owner",
@@ -172,7 +172,7 @@ describe("WikiDetailPage", () => {
     render(<MemoryRouter initialEntries={["/wiki/wiki-page"]}><Routes><Route path="/wiki/:id" element={<WikiDetailPage />} /></Routes></MemoryRouter>)
 
     expect(await screen.findByRole("link", { name: /Token refresh guide/ })).toHaveAttribute("href", "/wiki/wiki-related")
-    expect(screen.getByRole("link", { name: /Token refresh fails/ })).toHaveAttribute("href", "/issues/issue-related")
+    expect(screen.queryByRole("link", { name: /Token refresh fails/ })).not.toBeInTheDocument()
   })
 
   it("deletes an owner page after confirmation and returns to the wiki list", async () => {

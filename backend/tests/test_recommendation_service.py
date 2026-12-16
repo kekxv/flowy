@@ -30,8 +30,8 @@ async def test_wiki_recommendations_find_related_pages_and_issues_with_visibilit
 
     recommendations = await recommend_for_wiki(db_session, source, test_user.id, False)
 
-    assert [page["id"] for page in recommendations["wiki"]] == ["wiki-related"]
-    assert recommendations["wiki"][0]["matched_terms"]
+    # This related page scores 49.7%, so it stays hidden under the new threshold.
+    assert recommendations["wiki"] == []
     assert [item["id"] for item in recommendations["issues"]] == ["issue-related"]
 
 
@@ -87,6 +87,8 @@ async def test_relevance_beats_recency_and_covers_bug_and_feature(db_session, te
     result = await recommend_for_wiki(db_session, source, test_user.id, False)
     assert [item["id"] for item in result["wiki"]] == ["old-exact", "recent-partial"]
     assert result["wiki"][0]["score"] > result["wiki"][1]["score"]
+    assert all(item["score"] > 50 for item in result["wiki"])
+    assert all(item["score"] > 50 for item in result["issues"])
     assert {item["issue_type"] for item in result["issues"]} == {"bug", "feature"}
     assert all(0 <= item["score"] <= 100 for item in result["wiki"])
     limited = await recommend_for_wiki(db_session, source, test_user.id, False, limit=1)
@@ -108,7 +110,7 @@ async def test_links_and_single_generic_terms_do_not_create_false_relations(db_s
 
 
 @pytest.mark.asyncio
-async def test_exact_tags_and_labels_are_used_across_types(db_session, test_user):
+async def test_weak_tag_only_matches_are_hidden_below_fifty_percent(db_session, test_user):
     from app.models.issue import Label
 
     label = Label(name="token refresh", color="#ff0000")
@@ -116,8 +118,8 @@ async def test_exact_tags_and_labels_are_used_across_types(db_session, test_user
     page = WikiPage(id="tagged", owner_id=test_user.id, title="Session maintenance guide", tags="token refresh", slug="tagged")
     db_session.add_all([issue, page])
     await db_session.commit()
-    assert [item["id"] for item in await recommend_wiki_for_issue(db_session, issue, test_user.id, False)] == [page.id]
-    assert [item["id"] for item in (await recommend_for_wiki(db_session, page, test_user.id, False))["issues"]] == [issue.id]
+    assert await recommend_wiki_for_issue(db_session, issue, test_user.id, False) == []
+    assert (await recommend_for_wiki(db_session, page, test_user.id, False))["issues"] == []
 
 
 @pytest.mark.asyncio

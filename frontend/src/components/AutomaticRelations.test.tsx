@@ -32,6 +32,23 @@ it("shows empty states and retries a failed load", async () => {
   expect(get).toHaveBeenCalledTimes(2);
 });
 
+it("hides automatically related content at or below 50 percent", async () => {
+  get.mockResolvedValue({ data: { wiki: [
+    wiki[0],
+    { id: "exactly-50", title: "50 percent match", score: 50, matched_terms: ["one"] },
+    { id: "below-50", title: "Weak match", score: 49, matched_terms: ["one"] },
+  ], issues: [
+    { id: "strong-issue", title: "Strong issue", issue_type: "bug", status: "open", score: 51, matched_terms: ["one"] },
+    { id: "weak-issue", title: "Weak issue", issue_type: "bug", status: "open", score: 50, matched_terms: ["one"] },
+  ] } });
+  render(<MemoryRouter><AutomaticRelations source="wiki" sourceId="page" /></MemoryRouter>);
+  expect(await screen.findByRole("link", { name: /人脸比对失败排查/ })).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: /Strong issue/ })).toBeInTheDocument();
+  expect(screen.queryByText("50 percent match")).not.toBeInTheDocument();
+  expect(screen.queryByText("Weak match")).not.toBeInTheDocument();
+  expect(screen.queryByText("Weak issue")).not.toBeInTheDocument();
+});
+
 it("discards an old page response when navigating and refreshes after an edit", async () => {
   let resolveOld!: (value: unknown) => void;
   get.mockImplementationOnce(() => new Promise(resolve => { resolveOld = resolve; }))

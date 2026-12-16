@@ -5,6 +5,12 @@ import MilestonesPage from './MilestonesPage'
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), put: vi.fn() }))
 vi.mock('../api/client', () => ({ default: api }))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, fallback?: unknown) => typeof fallback === 'string' ? fallback : key, i18n: { language: 'zh', resolvedLanguage: 'zh' } }) }))
+it('opens the gantt schedule by default', async () => {
+ api.get.mockImplementation(async (path: string) => ({ data: path === '/milestones' ? [{ id: 'm', name: 'Release', status: 'open', total_issues: 0, closed_issues: 0, progress: 0, due_date: null }] : { items: [], meta: { total: 0, page: 1, page_size: 50 }, participants: [] } }))
+ render(<MemoryRouter initialEntries={['/milestones']}><MilestonesPage /></MemoryRouter>)
+ await screen.findByRole('region', { name: 'Release' })
+ expect(api.get).toHaveBeenCalledWith('/milestones/m/schedule', { params: { page: 1, page_size: 50, q: '', assignee_id: '', issue_type: '', status_scope: 'all' } })
+})
 it('persists a queue move and refreshes both issue types in the saved order', async () => {
  let rows = [
   { id: 'a', title: 'Bug A', status: 'open', issue_type: 'bug', priority: 'high', can_edit: true, schedule_order: 0, created_at: '2026-01-01', time_estimate_ms: 0, actual_time_ms: 0 },

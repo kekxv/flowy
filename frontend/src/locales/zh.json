@@ -1141,6 +1141,8 @@
     "manage_people": "管理负责人",
     "defer": "延一位",
     "start_insert": "插队并开始",
+    "quick_start": "开始并置顶",
+    "duration_days": "排期天数",
     "capacity_title": "选择替代任务",
     "capacity_error": "该成员已有 3 项进行中任务，请选择要退回待处理的任务。",
     "replace_required": "至少选择 {{count}} 项",

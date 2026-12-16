@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Pencil, Pin, Save, UserRoundPen, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Pencil, Pin, Play, Save, UserRoundPen, X } from "lucide-react";
 import { getScheduleRisk } from "./scheduleRisk";
 
 export interface GanttItem {
@@ -99,13 +99,13 @@ export default function GanttChart({
   const todayX = left(todayValue);
 
   return (
-    <div className="gantt-card overflow-visible rounded-2xl border border-[var(--border-light)] bg-white p-3 shadow-[var(--shadow-sm)] sm:p-4 md:max-h-[65vh] md:overflow-auto">
+    <div className="gantt-card overflow-visible rounded-2xl border border-[var(--border-light)] bg-white p-3 shadow-[var(--shadow-sm)] sm:p-4 md:max-h-[72vh] md:overflow-auto">
       <div className="min-w-0 md:min-w-[920px]">
         <div className="mb-3 hidden items-center justify-between gap-2 md:flex" role="group" aria-label={t("milestones.time_range", "时间范围")}>
           <span className="hidden text-xs font-semibold text-[var(--text)] sm:block">{t("schedule.timeline", "任务时间线")}</span>
           <div className="ml-auto flex rounded-lg bg-[var(--bg-muted)] p-1">{(["month", "quarter", "all"] as const).map((mode) => <button key={mode} type="button" aria-pressed={rangeMode === mode} onClick={() => setRangeMode(mode)} className={`rounded-md px-2.5 py-1.5 text-[10px] transition-colors ${rangeMode === mode ? "bg-white font-semibold text-[var(--primary)] shadow-sm" : "text-[var(--text-muted)] hover:text-[var(--text)]"}`}>{t(`schedule.range.${mode}`, mode === "month" ? "本月" : mode === "quarter" ? "本季度" : "全范围")}</button>)}</div>
         </div>
-        <div className="mb-3 hidden grid-cols-[300px_1fr] border-b border-[var(--border-light)] pb-2 md:grid">
+        <div className="gantt-sticky-head mb-3 hidden grid-cols-[300px_1fr] border-b border-[var(--border-light)] pb-2 md:grid">
           <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">{t("milestones.schedule_task", "任务 / 类型 / 优先级")}</span>
           <div className="relative h-4">{ticks.map((tick) => <span key={tick} className="absolute -translate-x-1/2 whitespace-nowrap text-[10px] text-[var(--text-faint)]" style={{ left: left(tick) }}>{dateLabel(tick, lang)}</span>)}</div>
         </div>
@@ -129,7 +129,7 @@ export default function GanttChart({
               risk={risk} canEdit={!!issue.can_edit} canMove={!isTerminal && !!issue.can_edit}
               atTop={issue.can_move_up === undefined ? orderIndex <= 0 : !issue.can_move_up}
               atBottom={issue.can_move_down === undefined ? orderIndex === active.length - 1 : !issue.can_move_down}
-              onReorder={onReorder} onStart={onStart} />;
+              onReorder={onReorder} onStart={onStart} onUpdate={onUpdate} />;
           });
           return (
             <section key={milestone.id} className="relative border-b border-[var(--border-light)] py-3 last:border-0" aria-label={milestone.name}>
@@ -194,6 +194,8 @@ function IssueRow({ milestone, issue, issueStart, issueEnd, risk, left, width, c
   const actualMs = issue.actual_time_ms ?? 0;
   const estimateMs = issue.time_estimate_ms ?? 0;
   const remainingMs = Math.max(0, estimateMs - actualMs);
+  const completed = issue.status === "closed" || issue.status === "resolved";
+  const rowTone = completed ? "done" : risk.overdueDays > 0 ? "overdue" : risk.overEstimateMs > 0 ? "overrun" : issue.status === "in_progress" ? "active" : "pending";
   const lang = i18n?.resolvedLanguage || i18n?.language || "zh-CN";
   const plannedStart = issueStart !== null ? dateLabel(issueStart, lang) : "";
   const plannedEnd = issueEnd !== null ? dateLabel(issueEnd, lang) : "";
@@ -221,8 +223,8 @@ function IssueRow({ milestone, issue, issueStart, issueEnd, risk, left, width, c
   };
 
   return (
-    <div className="group relative z-[1] mt-2 grid grid-cols-[210px_1fr] items-center gap-3 rounded-xl px-2 py-1 transition-colors hover:bg-[var(--bg-muted)]/45 md:grid-cols-[300px_1fr]">
-      <div className="min-w-0 pl-3">
+    <div className={`gantt-task-row group relative z-[1] mt-2 grid grid-cols-[210px_1fr] items-center gap-3 rounded-xl px-2 py-2 transition-colors md:grid-cols-[300px_1fr] gantt-task-row--${rowTone}`}>
+      <div className="gantt-task-label min-w-0 pl-3">
         <div className="flex min-w-0 items-center gap-1.5">
           <span className={`shrink-0 rounded-md px-1.5 py-0.5 text-[9px] font-semibold ${isFeature ? "bg-violet-50 text-violet-700" : "bg-amber-50 text-amber-700"}`}>{t(isFeature ? "issues.type.feature" : "issues.type.bug", isFeature ? "需求" : "问题")}</span>
           <Link to={`/issues/${issue.id}`} className="truncate text-[12px] font-medium text-[var(--text)] hover:text-[var(--primary)]">{issue.title}</Link>
@@ -240,39 +242,59 @@ function IssueRow({ milestone, issue, issueStart, issueEnd, risk, left, width, c
           <button type="button" disabled={atTop} aria-label={t("schedule.move_up", "提前一位")} onClick={() => void onReorder?.(milestone.id, issue.id, "up")} className="rounded p-0.5 text-[var(--text-faint)] hover:bg-[var(--bg-muted)] disabled:opacity-35"><ArrowUp size={12}/></button>
           <button type="button" disabled={atBottom} aria-label={t("schedule.defer", "延一位")} onClick={() => void onReorder?.(milestone.id, issue.id, "down")} className="rounded p-0.5 text-[var(--text-faint)] hover:bg-[var(--bg-muted)] disabled:opacity-35"><ArrowDown size={12}/></button>
           <button type="button" disabled={atTop} aria-label={t("schedule.move_top", "移到队首")} onClick={() => void onReorder?.(milestone.id, issue.id, "top")} className="rounded p-0.5 text-[var(--text-faint)] hover:bg-[var(--bg-muted)] disabled:opacity-35"><Pin size={12}/></button>
-          {canEdit && !isTerminal && <button type="button" aria-label={t("schedule.start_insert", "插队并开始")} onClick={() => void onStart?.(milestone.id, issue)} className="rounded px-1 py-0.5 text-[9px] text-[var(--primary)] hover:bg-[var(--primary-subtle)]">{t("schedule.start_insert", "插队并开始")}</button>}
+          {canEdit && !isTerminal && issue.status !== "in_progress" && <button type="button" aria-label={t("schedule.start_insert", "插队并开始")} onClick={() => void onStart?.(milestone.id, issue)} className="inline-flex min-h-7 items-center gap-1 rounded-md bg-[var(--primary-subtle)] px-2 text-[10px] font-semibold text-[var(--primary)] hover:bg-blue-100"><Play size={11} fill="currentColor"/>{t("schedule.quick_start", "开始并置顶")}</button>}
           {canEdit && <Link to={`/issues/${issue.id}/edit`} aria-label={t("schedule.manage_people", "管理负责人")} title={t("schedule.manage_people", "管理负责人")} className="rounded p-0.5 text-[var(--text-faint)] hover:bg-[var(--bg-muted)]"><UserRoundPen size={12}/></Link>}
           {canEdit && onUpdate && <button type="button" aria-label={t("schedule.edit", "编辑排期")} onClick={() => setEditing(!editing)} className="rounded p-0.5 text-[var(--text-faint)] hover:bg-[var(--bg-muted)]">{editing ? <X size={12}/> : <Pencil size={12}/>}</button>}
         </div>}
         {canEdit && !canMove && <div className="mt-1 flex items-center gap-1">{onUpdate && <button type="button" aria-label={t("schedule.edit", "编辑排期")} onClick={() => setEditing(!editing)} className="rounded p-0.5 text-[var(--text-faint)] hover:bg-[var(--bg-muted)]">{editing ? <X size={12}/> : <Pencil size={12}/>}</button>}<Link to={`/issues/${issue.id}/edit`} aria-label={t("schedule.manage_people", "管理负责人")} title={t("schedule.manage_people", "管理负责人")} className="rounded p-0.5 text-[var(--text-faint)] hover:bg-[var(--bg-muted)]"><UserRoundPen size={12}/></Link></div>}
-        {editing && <div className="mt-2 space-y-1 rounded-lg border border-[var(--border-light)] bg-white p-2">
-          <label className="block text-[10px] text-[var(--text-muted)]">{t("schedule.start_date", "开始日期")}<input aria-label={t("schedule.start_date", "开始日期")} type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} className="input mt-0.5 h-7 text-xs" /></label>
-          <label className="block text-[10px] text-[var(--text-muted)]">{t("schedule.due_date", "截止日期")}<input aria-label={t("schedule.due_date", "截止日期")} type="date" value={dueDate} onChange={(event) => setDueDate(event.target.value)} className="input mt-0.5 h-7 text-xs" /></label>
-          <label className="block text-[10px] text-[var(--text-muted)]">{t("schedule.estimate_hours", "预估工时（小时）")}<input aria-label={t("schedule.estimate_hours", "预估工时（小时）")} type="number" min="0" step="0.25" value={estimateHours} onChange={(event) => setEstimateHours(event.target.value)} className="input mt-0.5 h-7 text-xs" /></label>
-          {error && <p role="alert" className="text-[10px] text-red-600">{error}</p>}
-          <button type="button" disabled={saving} onClick={() => void save()} className="btn btn-primary btn-sm h-7"><Save size={11}/>{t("schedule.save", "保存排期")}</button>
-        </div>}
       </div>
       <TimelineBar start={issueStart} end={issueEnd} left={left} width={width} className={terminalStatuses.has(issue.status) ? "bg-emerald-500" : risk.overdueDays > 0 ? "bg-red-500" : risk.overEstimateMs > 0 ? "bg-orange-500" : "bg-[var(--primary)]"} itemId={issue.id} />
+      {editing && <div className="gantt-edit-panel col-span-2 grid grid-cols-2 gap-3 rounded-xl border border-blue-100 bg-white p-3 shadow-sm md:grid-cols-4">
+        <label className="field"><span className="field-label">{t("schedule.start_date", "开始日期")}</span><input aria-label={t("schedule.start_date", "开始日期")} type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} className="input" /></label>
+        <label className="field"><span className="field-label">{t("schedule.duration_days", "排期天数")}</span><input aria-label={t("schedule.duration_days", "排期天数")} type="number" min="1" step="1" value={startDate && dueDate ? Math.max(1, Math.round((Date.parse(`${dueDate}T00:00:00`) - Date.parse(`${startDate}T00:00:00`)) / dayMs) + 1) : ""} onChange={(event) => { const days = Math.max(1, Number(event.target.value) || 1); if (startDate) { const end = new Date(Date.parse(`${startDate}T00:00:00`) + (days - 1) * dayMs); setDueDate(`${end.getFullYear()}-${String(end.getMonth() + 1).padStart(2, "0")}-${String(end.getDate()).padStart(2, "0")}`); } }} className="input" /></label>
+        <label className="field"><span className="field-label">{t("schedule.due_date", "结束日期")}</span><input aria-label={t("schedule.due_date", "截止日期")} type="date" value={dueDate} onChange={(event) => setDueDate(event.target.value)} className="input" /></label>
+        <label className="field"><span className="field-label">{t("schedule.estimate_hours", "预估工时（小时）")}</span><input aria-label={t("schedule.estimate_hours", "预估工时（小时）")} type="number" min="0" step="0.25" value={estimateHours} onChange={(event) => setEstimateHours(event.target.value)} className="input" /></label>
+        <div className="col-span-2 flex items-center justify-between gap-2 md:col-span-4">{error && <p role="alert" className="text-xs text-red-600">{error}</p>}<span className="ml-auto flex gap-2"><button type="button" disabled={saving} onClick={() => setEditing(false)} className="btn btn-outline btn-sm">{t("common.cancel", "取消")}</button><button type="button" disabled={saving} onClick={() => void save()} className="btn btn-primary btn-sm"><Save size={13}/>{t("schedule.save", "保存排期")}</button></span></div>
+      </div>}
     </div>
   );
 }
 
-function MobileIssueCard({ milestone, issue, start, end, risk, canEdit, canMove, atTop, atBottom, onReorder, onStart }: {
+function MobileIssueCard({ milestone, issue, start, end, risk, canEdit, canMove, atTop, atBottom, onReorder, onStart, onUpdate }: {
   milestone: GanttMilestone; issue: GanttItem; start: number | null; end: number | null;
   risk: { overdueDays: number; overEstimateMs: number }; canEdit: boolean; canMove: boolean;
   atTop: boolean; atBottom: boolean;
   onReorder?: (milestoneId: string, issueId: string, direction: Direction) => void | Promise<void>;
   onStart?: (milestoneId: string, issue: GanttItem) => void | Promise<void>;
+  onUpdate?: (issueId: string, patch: IssuePatch) => void | Promise<void>;
 }) {
   const { t, i18n } = useTranslation();
+  const [editing, setEditing] = useState(false);
+  const [startDate, setStartDate] = useState(issue.start_date?.slice(0, 10) ?? "");
+  const [dueDate, setDueDate] = useState(issue.due_date?.slice(0, 10) ?? "");
+  const [estimateHours, setEstimateHours] = useState(issue.time_estimate_ms ? String(issue.time_estimate_ms / 3_600_000) : "");
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
   const feature = issue.issue_type === "feature";
-  return <article className="rounded-2xl border border-[var(--border-light)] bg-white p-3.5 shadow-[var(--shadow-sm)] transition-shadow active:shadow-md" aria-label={issue.title}>
+  const save = async () => {
+    if (!onUpdate) return;
+    if (startDate && dueDate && dueDate < startDate) { setError(t("schedule.invalid_range", "截止日期不能早于开始日期")); return; }
+    setSaving(true); setError("");
+    try {
+      await onUpdate(issue.id, { start_date: startDate || null, due_date: dueDate || null, time_estimate_ms: Math.round(Number(estimateHours || 0) * 3_600_000) });
+      setEditing(false);
+    } catch { setError(t("common.error", "保存失败，请重试")); }
+    finally { setSaving(false); }
+  };
+  const completed = issue.status === "closed" || issue.status === "resolved";
+  const rowTone = completed ? "done" : risk.overdueDays > 0 ? "overdue" : risk.overEstimateMs > 0 ? "overrun" : issue.status === "in_progress" ? "active" : "pending";
+  return <article className={`gantt-task-row rounded-2xl border border-[var(--border-light)] p-3.5 shadow-[var(--shadow-sm)] transition-shadow active:shadow-md gantt-task-row--${rowTone}`} aria-label={issue.title}>
     <div className="flex items-start justify-between gap-2"><Link to={`/issues/${issue.id}`} className="min-w-0 text-sm font-medium leading-5">{issue.title}</Link><span className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] ${feature ? "bg-violet-50 text-violet-700" : "bg-amber-50 text-amber-700"}`}>{t(feature ? "issues.type.feature" : "issues.type.bug", feature ? "需求" : "问题")}</span></div>
     <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]"><span className={`rounded-full px-2 py-1 text-[10px] font-medium ${issue.status === "in_progress" ? "bg-sky-50 text-sky-700" : terminalStatuses.has(issue.status) ? "bg-emerald-50 text-emerald-700" : "bg-[var(--bg-muted)] text-[var(--text-muted)]"}`}>{t(`issues.status.${issue.status}`, issue.status)}</span><span>{start === null && end === null ? t("schedule.unscheduled", "未排期") : `${dateLabel(start ?? end!, i18n?.resolvedLanguage || "zh-CN")}${start !== end ? ` – ${dateLabel(end ?? start!, i18n?.resolvedLanguage || "zh-CN")}` : ""}`}</span></div>
     <div className="mt-3 flex flex-wrap gap-1.5">{(issue.assignees ?? []).length === 0 ? <span className="rounded-full bg-[var(--bg-muted)] px-2 py-1 text-[10px] text-[var(--text-muted)]">{t("schedule.unassigned", "未分配")}</span> : issue.assignees!.map(person => <span key={person.id} className="rounded-full bg-indigo-50 px-2 py-1 text-[10px] text-indigo-700">{person.display_name || person.username} · {person.roles.map(role => t(`roles.${role}`, role)).join("/")}</span>)}{risk.overdueDays > 0 && <span className="rounded-full bg-rose-50 px-2 py-1 text-[10px] font-medium text-rose-700">{t("schedule.overdue_days", { count: risk.overdueDays, defaultValue: `逾期 ${risk.overdueDays} 天` })}</span>}{risk.overEstimateMs > 0 && <span className="rounded-full bg-orange-50 px-2 py-1 text-[10px] font-medium text-orange-700">{t("schedule.over_estimate", { hours: formatHours(risk.overEstimateMs), defaultValue: `超出 ${formatHours(risk.overEstimateMs)}` })}</span>}</div>
     <div className="mt-3 grid grid-cols-2 gap-2 rounded-xl bg-[var(--bg-muted)]/65 p-2.5 text-xs sm:grid-cols-3"><span className="text-[var(--text-muted)]">{t("schedule.estimate_short", "预估")} <strong className="ml-1 font-semibold text-[var(--text)]">{issue.time_estimate_ms ? formatHours(issue.time_estimate_ms) : t("schedule.not_estimated", "未预估")}</strong></span><span className="text-[var(--text-muted)]">{t("schedule.actual_short", "已用")} <strong className="ml-1 font-semibold text-[var(--text)]">{formatHours(issue.actual_time_ms ?? 0)}</strong></span>{(issue.time_estimate_ms ?? 0) > 0 && <span className="text-[var(--text-muted)]">{t("schedule.remaining_short", "剩余")} <strong className="ml-1 font-semibold text-[var(--text)]">{formatHours(Math.max(0, (issue.time_estimate_ms ?? 0) - (issue.actual_time_ms ?? 0)))}</strong></span>}</div>
-    <div className="mt-3 grid grid-cols-2 gap-2">{canMove && <><button type="button" disabled={atTop} onClick={() => void onReorder?.(milestone.id, issue.id, "up")} className="btn btn-outline min-h-11 text-xs">{t("schedule.move_up", "提前一位")}</button><button type="button" disabled={atBottom} onClick={() => void onReorder?.(milestone.id, issue.id, "down")} className="btn btn-outline min-h-11 text-xs">{t("schedule.defer", "延一位")}</button><button type="button" disabled={atTop} onClick={() => void onReorder?.(milestone.id, issue.id, "top")} className="btn btn-outline min-h-11 text-xs">{t("schedule.move_top", "移到队首")}</button></>}{canEdit && !terminalStatuses.has(issue.status) && <button type="button" onClick={() => void onStart?.(milestone.id, issue)} className="btn btn-primary min-h-11 text-xs">{t("schedule.start_insert", "插队并开始")}</button>}{canEdit && <Link to={`/issues/${issue.id}/edit`} className="btn btn-outline min-h-11 col-span-2 text-xs">{t("schedule.manage_people", "日期与负责人")}</Link>}</div>
+    <div className="mt-3 grid grid-cols-2 gap-2">{canMove && <><button type="button" disabled={atTop} onClick={() => void onReorder?.(milestone.id, issue.id, "up")} className="btn btn-outline min-h-11 text-xs">{t("schedule.move_up", "提前一位")}</button><button type="button" disabled={atBottom} onClick={() => void onReorder?.(milestone.id, issue.id, "down")} className="btn btn-outline min-h-11 text-xs">{t("schedule.defer", "延一位")}</button></>}{canEdit && !terminalStatuses.has(issue.status) && issue.status !== "in_progress" && <button type="button" aria-label={t("schedule.start_insert", "插队并开始")} onClick={() => void onStart?.(milestone.id, issue)} className="btn btn-primary min-h-11 text-xs"><Play size={14}/>{t("schedule.quick_start", "开始并置顶")}</button>}{canEdit && onUpdate && <button type="button" onClick={() => setEditing(value => !value)} className="btn btn-outline min-h-11 text-xs"><Pencil size={14}/>{editing ? t("common.cancel", "取消") : t("schedule.edit", "设置排期")}</button>}{canEdit && <Link to={`/issues/${issue.id}/edit`} className="btn btn-outline min-h-11 col-span-2 text-xs"><UserRoundPen size={14}/>{t("schedule.manage_people", "管理负责人")}</Link>}</div>
+    {editing && <div className="mt-3 grid grid-cols-2 gap-2 rounded-xl border border-blue-100 bg-white p-3 shadow-sm"><label className="field"><span className="field-label">{t("schedule.start_date", "开始日期")}</span><input type="date" value={startDate} onChange={event => setStartDate(event.target.value)} className="input"/></label><label className="field"><span className="field-label">{t("schedule.duration_days", "排期天数")}</span><input type="number" min="1" step="1" value={startDate && dueDate ? Math.max(1, Math.round((Date.parse(`${dueDate}T00:00:00`) - Date.parse(`${startDate}T00:00:00`)) / dayMs) + 1) : ""} onChange={event => { const days = Math.max(1, Number(event.target.value) || 1); if (startDate) { const endDate = new Date(Date.parse(`${startDate}T00:00:00`) + (days - 1) * dayMs); setDueDate(`${endDate.getFullYear()}-${String(endDate.getMonth() + 1).padStart(2, "0")}-${String(endDate.getDate()).padStart(2, "0")}`); } }} className="input"/></label><label className="field col-span-2"><span className="field-label">{t("schedule.estimate_hours", "预计工时（小时）")}</span><input type="number" min="0" step="0.25" value={estimateHours} onChange={event => setEstimateHours(event.target.value)} className="input"/></label>{error && <p role="alert" className="col-span-2 text-xs text-red-600">{error}</p>}<button type="button" onClick={() => setEditing(false)} className="btn btn-outline min-h-10">{t("common.cancel", "取消")}</button><button type="button" disabled={saving} onClick={() => void save()} className="btn btn-primary min-h-10"><Save size={14}/>{t("schedule.save", "保存排期")}</button></div>}
   </article>;
 }
 

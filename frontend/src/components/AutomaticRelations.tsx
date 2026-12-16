@@ -30,8 +30,8 @@ export default function AutomaticRelations({ source, sourceId, revision }: {
     return () => { alive = false; };
   }, [source, sourceId, revision, attempt]);
 
-  const wiki = result?.wiki ?? [];
-  const issues = result?.issues ?? [];
+  const wiki = (result?.wiki ?? []).filter(page => page.score > 50);
+  const issues = (result?.issues ?? []).filter(issue => issue.score > 50);
   return (
     <section className="panel overflow-hidden" aria-label={t("recommendations.title")}>
       <div className="panel-head">
