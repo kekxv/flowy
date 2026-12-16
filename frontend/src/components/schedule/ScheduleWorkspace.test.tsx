@@ -31,6 +31,13 @@ it('lets mobile users expand the secondary schedule filters', async () => {
  fireEvent.click(toggle)
  expect(screen.getByRole('button', { name: '收起筛选' })).toHaveAttribute('aria-expanded', 'true')
 })
+it('keeps a fixed milestone selected and hides the milestone picker', async () => {
+ render(<MemoryRouter><ScheduleWorkspace milestones={milestones} fixedMilestoneId="n" showSummary={false} /></MemoryRouter>)
+ await screen.findAllByText('Shared task')
+ expect(mocks.get).toHaveBeenCalledWith('/milestones/n/schedule', { params: expect.objectContaining({ page: 1 }) })
+ expect(screen.queryByLabelText('排期里程碑')).not.toBeInTheDocument()
+ expect(screen.queryByLabelText('项目排期')).not.toBeInTheDocument()
+})
 it('reorders the whole queue and then reloads the bounded page', async () => {
  render(<MemoryRouter><ScheduleWorkspace milestones={milestones} /></MemoryRouter>)
  await screen.findAllByText('Shared task')

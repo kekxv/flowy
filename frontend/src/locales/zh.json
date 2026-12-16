@@ -1121,6 +1121,8 @@
     "hide_filters": "收起筛选",
     "page_limit": "每页最多 50 项",
     "timeline": "任务时间线",
+    "view": "排期视图",
+    "gantt": "甘特图",
     "search": "搜索任务",
     "person": "参与人",
     "everyone": "全部人员",

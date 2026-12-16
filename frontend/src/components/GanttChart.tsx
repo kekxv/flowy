@@ -99,14 +99,14 @@ export default function GanttChart({
   const todayX = left(todayValue);
 
   return (
-    <div className="gantt-card overflow-visible rounded-2xl border border-[var(--border-light)] bg-white p-3 shadow-[var(--shadow-sm)] sm:p-4 md:max-h-[72vh] md:overflow-auto">
+    <div className="gantt-card relative max-h-none overflow-auto rounded-2xl border border-[var(--border-light)] bg-white p-3 shadow-[var(--shadow-sm)] sm:p-4 md:max-h-[72vh]">
       <div className="min-w-0 md:min-w-[920px]">
         <div className="mb-3 hidden items-center justify-between gap-2 md:flex" role="group" aria-label={t("milestones.time_range", "时间范围")}>
           <span className="hidden text-xs font-semibold text-[var(--text)] sm:block">{t("schedule.timeline", "任务时间线")}</span>
           <div className="ml-auto flex rounded-lg bg-[var(--bg-muted)] p-1">{(["month", "quarter", "all"] as const).map((mode) => <button key={mode} type="button" aria-pressed={rangeMode === mode} onClick={() => setRangeMode(mode)} className={`rounded-md px-2.5 py-1.5 text-[10px] transition-colors ${rangeMode === mode ? "bg-white font-semibold text-[var(--primary)] shadow-sm" : "text-[var(--text-muted)] hover:text-[var(--text)]"}`}>{t(`schedule.range.${mode}`, mode === "month" ? "本月" : mode === "quarter" ? "本季度" : "全范围")}</button>)}</div>
         </div>
         <div className="gantt-sticky-head mb-3 hidden grid-cols-[420px_1fr] border-b border-[var(--border-light)] pb-2 md:grid">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">{t("milestones.schedule_task", "任务 / 类型 / 优先级")}</span>
+          <span className="gantt-sticky-corner text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">{t("milestones.schedule_task", "任务 / 类型 / 优先级")}</span>
           <div className="relative h-4">{ticks.map((tick) => <span key={tick} className="absolute -translate-x-1/2 whitespace-nowrap text-[10px] text-[var(--text-faint)]" style={{ left: left(tick) }}>{dateLabel(tick, lang)}</span>)}</div>
         </div>
         {milestones.length === 0 && <p className="py-10 text-center text-sm text-[var(--text-muted)]">{t("milestones.no_schedule", "当前没有可显示的里程碑排期")}</p>}
@@ -144,7 +144,7 @@ export default function GanttChart({
               <div className="hidden md:block">
               <div className="pointer-events-none absolute bottom-0 left-[210px] md:left-[420px] right-0 top-0 z-0" aria-label={t("milestones.today", "今天")}><div className="absolute bottom-0 top-0 border-l border-dashed border-sky-400/60" style={{ left: todayX }} /></div>
               <div className="relative z-[1] grid grid-cols-[210px_1fr] md:grid-cols-[420px_1fr] items-center gap-3">
-                <div className="flex min-w-0 items-center gap-1"><button type="button" aria-label={collapsed.has(milestone.id) ? t("schedule.expand", "展开任务") : t("schedule.collapse", "折叠任务")} onClick={() => setCollapsed(previous => { const next = new Set(previous); if (next.has(milestone.id)) next.delete(milestone.id); else next.add(milestone.id); return next; })} className="shrink-0 text-[var(--text-faint)]">{collapsed.has(milestone.id) ? <ChevronRight size={14}/> : <ChevronDown size={14}/>}</button><Link to={`/milestones/${milestone.id}`} className="truncate text-[13px] font-semibold text-[var(--text)] hover:text-[var(--primary)]">{milestone.name}<span className="ml-2 text-[10px] font-normal text-[var(--text-faint)]">{milestone.progress ?? 0}%</span></Link></div>
+                <div className="gantt-task-label gantt-milestone-label flex min-w-0 items-center gap-1"><button type="button" aria-label={collapsed.has(milestone.id) ? t("schedule.expand", "展开任务") : t("schedule.collapse", "折叠任务")} onClick={() => setCollapsed(previous => { const next = new Set(previous); if (next.has(milestone.id)) next.delete(milestone.id); else next.add(milestone.id); return next; })} className="shrink-0 text-[var(--text-faint)]">{collapsed.has(milestone.id) ? <ChevronRight size={14}/> : <ChevronDown size={14}/>}</button><Link to={`/milestones/${milestone.id}`} className="truncate text-[13px] font-semibold text-[var(--text)] hover:text-[var(--primary)]">{milestone.name}<span className="ml-2 text-[10px] font-normal text-[var(--text-faint)]">{milestone.progress ?? 0}%</span></Link></div>
                 <TimelineBar start={milestoneStart} end={milestoneEnd} left={left} width={width} className="bg-[var(--primary)]/20" />
               </div>
               {!collapsed.has(milestone.id) && milestone.participants && <div className="relative z-[1] ml-[210px] md:ml-[420px] mt-2 flex flex-wrap gap-2 text-[10px]">{milestone.participants.map(person => <span key={person.id} className="rounded-full bg-[var(--bg-muted)] px-2 py-1 text-[var(--text-muted)]">{person.display_name || person.username} · {person.task_count} {t("schedule.tasks", "项任务")} · {person.roles.map(role => t(`roles.${role}`, role)).join("/")}</span>)}</div>}

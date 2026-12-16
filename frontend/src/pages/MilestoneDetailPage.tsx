@@ -1,13 +1,14 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { ArrowLeft, Clock, Calendar, Flag, CheckCircle2, AlertCircle, Pencil, Rocket } from "lucide-react";
+import { ArrowLeft, Clock, Calendar, Flag, CheckCircle2, AlertCircle, Pencil, Rocket, GanttChart as GanttIcon, List } from "lucide-react";
 import MarkdownContent from "../components/MarkdownContent";
 import api from "../api/client";
 import { useAuthStore } from "../store/authStore";
 import EmptyState from "../components/ui/EmptyState";
 import { Skeleton } from "../components/ui/Skeleton";
 import { formatDate } from "../utils/time";
+import ScheduleWorkspace from "../components/schedule/ScheduleWorkspace";
 
 interface IssueItem { id: string; title: string; status: string; priority: string; issue_type?: string; created_at: string; time_estimate_ms?: number; actual_time_ms?: number; start_date?: string|null; due_date?: string|null; }
 interface MilestoneData { id: string; name: string; description: string; start_date?: string|null; due_date: string|null; status: string; total_issues: number; closed_issues: number; progress: number; created_at: string; updated_at: string; owner_id?: string; }
@@ -28,6 +29,7 @@ export default function MilestoneDetailPage() {
   const [edit, setEdit] = useState(false);
   const [ef, setEf] = useState({name:"",description:"",start_date:"",due_date:""});
   const [toast, setToast] = useState("");
+  const [scheduleView, setScheduleView] = useState<"gantt" | "list">("gantt");
 
   const showToast = (msg: string) => { setToast(msg); setTimeout(() => setToast(""), 3000); };
 
@@ -160,7 +162,15 @@ export default function MilestoneDetailPage() {
         </div>
       </div>
 
-      <div className="panel overflow-hidden">
+      <section aria-label={t("schedule.workspace_title", "项目排期")} className="space-y-3">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-sm font-semibold text-[var(--text)]">{t("schedule.timeline", "任务时间线")}</h2>
+          <div className="seg" role="group" aria-label={t("schedule.view", "排期视图")}>
+            <button type="button" aria-pressed={scheduleView === "gantt"} onClick={() => setScheduleView("gantt")} className={`seg-item ${scheduleView === "gantt" ? "active" : ""}`}><GanttIcon size={13}/>{t("schedule.gantt", "甘特图")}</button>
+            <button type="button" aria-pressed={scheduleView === "list"} onClick={() => setScheduleView("list")} className={`seg-item ${scheduleView === "list" ? "active" : ""}`}><List size={13}/>{t("issues.title", "任务列表")}</button>
+          </div>
+        </div>
+        {scheduleView === "gantt" ? <ScheduleWorkspace milestones={[milestone]} fixedMilestoneId={milestone.id} showSummary={false} /> : <div className="panel overflow-hidden">
         <div className="panel-head">
           <h2>{t("issues.title")}<span className="ws-count">{issues.length}</span></h2>
         </div>
@@ -197,7 +207,8 @@ export default function MilestoneDetailPage() {
             })}
           </div>
         )}
-      </div>
+        </div>}
+      </section>
     </div>
   );
 }

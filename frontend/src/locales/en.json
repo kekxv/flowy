@@ -1121,6 +1121,8 @@
     "hide_filters": "Hide filters",
     "page_limit": "Up to 50 tasks per page",
     "timeline": "Task timeline",
+    "view": "Schedule view",
+    "gantt": "Gantt",
     "search": "Search tasks",
     "person": "Participant",
     "everyone": "Everyone",

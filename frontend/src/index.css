@@ -1349,8 +1349,10 @@ html[data-navigating="true"] .ws-main .page-wrap {
 }
 
 /* Keep the calendar context and task names visible while navigating a long schedule. */
-.gantt-sticky-head { position:sticky; top:0; z-index:20; background:var(--bg-card,#fff); padding-top:8px; }
-.gantt-task-label { position:sticky; left:0; z-index:3; align-self:stretch; display:flex; flex-direction:column; justify-content:center; background:inherit; }
+.gantt-sticky-head { position:sticky; top:0; z-index:20; background:#fff; padding-top:8px; }
+.gantt-sticky-corner { position:sticky; left:0; z-index:32; display:flex; align-items:center; background:#fff; }
+.gantt-task-label { position:sticky; left:0; z-index:4; align-self:stretch; display:flex; flex-direction:column; justify-content:center; }
+.gantt-milestone-label { z-index:5; background:#f8fafc; }
 .gantt-task-row--active { background:#f7faff; }
 .gantt-task-row--active:hover { background:#f0f6ff; }
 .gantt-task-row--pending { background:#fbfcfe; }
@@ -1386,7 +1388,9 @@ html[data-navigating="true"] .ws-main .page-wrap {
   .gantt-task-row--done:hover { background:#f9fcfa; }
   .gantt-task-row--overdue { background:#fffafa; }
   .gantt-task-row--overrun { background:#fffdfa; }
-  .gantt-task-row--active .gantt-task-label,.gantt-task-row--pending .gantt-task-label,.gantt-task-row--done .gantt-task-label { background:transparent; }
+  .gantt-task-row--active .gantt-task-label { background:#fff; }
+  .gantt-task-row--pending .gantt-task-label { background:#fff; }
+  .gantt-task-row--done .gantt-task-label { background:#fff; }
   .gantt-task-row--overdue .gantt-task-label { background:#fffafa; }
   .gantt-task-row--overrun .gantt-task-label { background:#fffdfa; }
   .gantt-task-label { min-height:104px; }

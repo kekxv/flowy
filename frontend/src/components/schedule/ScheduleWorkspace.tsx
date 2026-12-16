@@ -16,10 +16,10 @@ interface CapacityPerson { user_id: string; name: string; active_count: number; 
 interface CapacityIssue { code: 'capacity_exceeded'; limit: number; people: CapacityPerson[] }
 const emptyPage: SchedulePage = { items: [], meta: { total: 0, page: 1, page_size: 50 }, participants: [] };
 
-export default function ScheduleWorkspace({ milestones }: { milestones: Milestone[] }) {
+export default function ScheduleWorkspace({ milestones, fixedMilestoneId, showSummary = true }: { milestones: Milestone[]; fixedMilestoneId?: string; showSummary?: boolean }) {
   const { t } = useTranslation();
   const [selectedId, setSelectedId] = useState('');
-  const milestone = milestones.find(item => item.id === selectedId) ?? milestones[0];
+  const milestone = milestones.find(item => item.id === (fixedMilestoneId ?? selectedId)) ?? milestones[0];
   const milestoneId = milestone?.id;
   const [query, setQuery] = useState('');
   const [search, setSearch] = useState('');
@@ -90,7 +90,7 @@ export default function ScheduleWorkspace({ milestones }: { milestones: Mileston
     person.tasks.filter(task => replacementIds.includes(task.id) && task.can_replace !== false).length >= person.required_replacements
   );
   return <div className="space-y-4">
-    <section className="hidden overflow-hidden rounded-xl border border-[var(--border-light)] bg-white p-2.5 shadow-[var(--shadow-sm)] sm:block sm:rounded-2xl sm:bg-gradient-to-br sm:from-white sm:via-white sm:to-[var(--primary-subtle)]/60 sm:p-5" aria-label={t('schedule.workspace_title', '项目排期')}>
+    {showSummary && <section className="hidden overflow-hidden rounded-xl border border-[var(--border-light)] bg-white p-2.5 shadow-[var(--shadow-sm)] sm:block sm:rounded-2xl sm:bg-gradient-to-br sm:from-white sm:via-white sm:to-[var(--primary-subtle)]/60 sm:p-5" aria-label={t('schedule.workspace_title', '项目排期')}>
       <div className="flex items-center justify-between gap-2 sm:items-start sm:gap-4">
         <div className="flex min-w-0 items-center gap-2 sm:items-start sm:gap-3">
           <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[var(--primary-subtle)] text-[var(--primary)] sm:h-10 sm:w-10 sm:rounded-xl"><CalendarDays size={16} className="sm:hidden"/><CalendarDays size={19} className="hidden sm:block"/></span>
@@ -103,13 +103,13 @@ export default function ScheduleWorkspace({ milestones }: { milestones: Mileston
         </div>
         <span className="shrink-0 text-right text-[10px] leading-4 text-[var(--text-muted)] sm:hidden">{data.meta.total} {t('schedule.tasks', '项任务')} · {data.participants.length} {t('schedule.people', '位参与人')}<br/><span className={overdueCount ? 'text-rose-700' : 'text-emerald-700'}>{t('schedule.overdue_count', { count: overdueCount, defaultValue: `本页逾期 ${overdueCount} 项` })}</span></span>
       </div>
-    </section>
+    </section>}
     <div className="rounded-xl border border-[var(--border-light)] bg-white p-2.5 shadow-[var(--shadow-sm)] sm:rounded-2xl sm:p-4">
       <div className="mb-2 flex items-center justify-between gap-2 sm:mb-3"><h3 className="text-xs font-semibold text-[var(--text)]">{t('schedule.filters', '筛选任务')}</h3><span className="hidden text-[10px] text-[var(--text-faint)] sm:block">{t('schedule.page_limit', '每页最多 50 项')}</span><span className={`min-w-0 flex-1 truncate text-center text-[10px] sm:hidden ${overdueCount ? 'text-rose-700' : 'text-[var(--text-muted)]'}`}>{t('schedule.compact_summary', { tasks: data.meta.total, people: data.participants.length, overdue: overdueCount, defaultValue: `${data.meta.total}项 · ${data.participants.length}人 · 逾期${overdueCount}` })}</span><button aria-label={t('schedule.refresh', '刷新排期')} title={t('schedule.refresh', '刷新排期')} className="btn btn-outline btn-sm min-h-8 bg-white px-2 sm:hidden" type="button" disabled={loading || saving} onClick={() => setVersion(value => value + 1)}><RefreshCw size={13}/></button><button type="button" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(value => !value)} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg bg-[var(--bg-muted)] px-2.5 text-[11px] font-medium text-[var(--text-muted)] sm:hidden"><SlidersHorizontal size={13}/>{filtersOpen ? t('schedule.hide_filters', '收起筛选') : t('schedule.more_filters', '更多筛选')}</button></div>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-2 sm:gap-3 lg:grid-cols-5">
-      <label className="field"><span className="field-label">{t('schedule.milestone', '排期里程碑')}</span><select className="input" value={milestoneId ?? ''} onChange={event => { setSelectedId(event.target.value); setAssignee(''); setPage(1); }}>
+      {!fixedMilestoneId && <label className="field"><span className="field-label">{t('schedule.milestone', '排期里程碑')}</span><select className="input" value={milestoneId ?? ''} onChange={event => { setSelectedId(event.target.value); setAssignee(''); setPage(1); }}>
         {milestones.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-      </select></label>
+      </select></label>}
       <label className="field"><span className="field-label">{t('schedule.search', '搜索任务')}</span><input type="search" className="input" value={query} onChange={event => setQuery(event.target.value)} /></label>
       <div className={`${filtersOpen ? 'grid' : 'hidden'} col-span-2 grid-cols-2 gap-2.5 sm:contents`}>
       <label className="field"><span className="field-label">{t('schedule.person', '参与人')}</span><select className="input" value={assignee} onChange={event => { setAssignee(event.target.value); setPage(1); }}>
