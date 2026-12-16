@@ -80,6 +80,10 @@ export default function IssueDetailPage() {
     && issue.assignees[0].role === "member";
   const canChangeStatus = canFullEdit || isSoleMember;
   const mls=issue?.milestone_ids||[];
+  const hours = (milliseconds: number) => {
+    const value = milliseconds / 3_600_000;
+    return `${Number.isInteger(value) ? value : value.toFixed(1)}h`;
+  };
 
   // External link handlers
   const openLinkModal=async()=>{setLinkMode("browse");setLinkConnId("");setLinkRepo("");setLinkQuery("");setLinkSearchResults([]);setCreateTitle("");setCreateBody("");setLinkRepos([]);
@@ -253,6 +257,12 @@ export default function IssueDetailPage() {
                       <Flag size={9}/>{m.name}
                     </span>):null;})}
                 </div>
+                <section aria-label={t("schedule.plan_and_time", "计划与工时")} className="mt-3 grid grid-cols-2 gap-2 rounded-xl bg-[var(--bg-muted)]/65 p-2.5 sm:grid-cols-4">
+                  <div><p className="text-[10px] text-[var(--text-faint)]">{t("schedule.start_date", "开始日期")}</p><p className="mt-0.5 text-xs font-medium text-[var(--text)]">{issue.start_date ? formatDate(issue.start_date, i18n?.language) : t("schedule.not_scheduled", "未设置")}</p></div>
+                  <div><p className="text-[10px] text-[var(--text-faint)]">{t("common.due_date", "截止日期")}</p><p className="mt-0.5 text-xs font-medium text-[var(--text)]">{issue.due_date ? formatDate(issue.due_date, i18n?.language) : t("schedule.not_scheduled", "未设置")}</p></div>
+                  <div><p className="text-[10px] text-[var(--text-faint)]">{t("schedule.estimate_short", "预计耗时")}</p><p className="mt-0.5 text-xs font-semibold text-[var(--text)]">{issue.time_estimate_ms > 0 ? hours(issue.time_estimate_ms) : t("schedule.not_estimated", "未预估")}</p></div>
+                  <div><p className="text-[10px] text-[var(--text-faint)]">{t("schedule.actual_short", "实际耗时")}</p><p className="mt-0.5 text-xs font-semibold text-[var(--text)]">{hours(issue.actual_time_ms ?? 0)}</p></div>
+                </section>
               </div>
             </div>
           </div>

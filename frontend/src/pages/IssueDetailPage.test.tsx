@@ -45,6 +45,25 @@ vi.mock("react-i18next", () => ({
 }))
 
 describe("IssueDetailPage", () => {
+  it("shows planned dates, estimate, and accumulated actual time on each issue detail", async () => {
+    apiMocks.get.mockImplementation((url: string) => Promise.resolve({ data:
+      url === "/issues/issue-0001" ? {
+        id: "issue-0001", title: "Scheduled work", issue_type: "bug", status: "open",
+        priority: "medium", created_at: "2026-10-15T00:00:00", description: "",
+        reporter: { id: "other", display_name: "Reporter" }, assignees: [], labels: [], milestone_ids: [],
+        start_date: "2026-10-20", due_date: "2026-10-25", time_estimate_ms: 7_200_000, actual_time_ms: 5_400_000,
+      } : [],
+    }))
+    render(<MemoryRouter initialEntries={["/issues/issue-0001"]}>
+      <Routes><Route path="/issues/:id" element={<IssueDetailPage />} /></Routes>
+    </MemoryRouter>)
+    const summary = await screen.findByRole("region", { name: "计划与工时" })
+    expect(within(summary).getByText("2h")).toBeInTheDocument()
+    expect(within(summary).getByText("1.5h")).toBeInTheDocument()
+    expect(summary.textContent).toContain("10/20/2026")
+    expect(summary.textContent).toContain("10/25/2026")
+  })
+
   it.each(["bug", "feature"])("recommends knowledge in a %s detail page", async issueType => {
     apiMocks.get.mockImplementation((url: string) => Promise.resolve({ data:
       url === "/issues/issue-0001" ? {

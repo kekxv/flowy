@@ -70,6 +70,18 @@ async def _build_assignees(db: AsyncSession, issue_id: str) -> list[AssigneeResp
     ]
 
 
+async def _actual_time_ms(db: AsyncSession, issue_id: str) -> int:
+    entries = await db.scalars(select(TimeEntry).where(TimeEntry.issue_id == issue_id))
+    now = datetime.now()
+    total = 0
+    for entry in entries:
+        total += entry.duration_ms
+        if entry.is_running and entry.started_at:
+            elapsed = (now - datetime.fromisoformat(entry.started_at)).total_seconds()
+            total += max(0, int(elapsed * 1000))
+    return total
+
+
 @router.get("")
 async def list_issues(
     status: str | None = Query(default=None),
@@ -172,7 +184,7 @@ async def create_issue(
     user: User = Depends(get_current_user),
 ):
     issue = await issue_service.create_issue(db, data, user.id)
-    return _issue_detail(issue, await _build_assignees(db, issue.id))
+    return _issue_detail(issue, await _build_assignees(db, issue.id), await _actual_time_ms(db, issue.id))
 
 
 @router.get("/{issue_id}")
@@ -184,7 +196,7 @@ async def get_issue(
     issue = await issue_service.get_issue(db, issue_id)
     if not issue:
         raise HTTPException(status_code=404, detail="Issue not found")
-    return _issue_detail(issue, await _build_assignees(db, issue.id))
+    return _issue_detail(issue, await _build_assignees(db, issue.id), await _actual_time_ms(db, issue.id))
 
 
 @router.get("/{issue_id}/recommendations")
@@ -235,12 +247,12 @@ async def update_issue(
             issue = await issue_service.update_issue(
                 db, issue, IssueUpdate(status=data.status), changed_by=user.id
             )
-            return _issue_detail(issue, await _build_assignees(db, issue.id))
+            return _issue_detail(issue, await _build_assignees(db, issue.id), await _actual_time_ms(db, issue.id))
         # Reporter can change status to resolved/cancelled
         if is_reporter and data.status is not None and data.status in ("resolved", "cancelled"):
             safe_data = IssueUpdate(status=data.status)
             issue = await issue_service.update_issue(db, issue, safe_data, changed_by=user.id)
-            return _issue_detail(issue, await _build_assignees(db, issue.id))
+            return _issue_detail(issue, await _build_assignees(db, issue.id), await _actual_time_ms(db, issue.id))
         # Others cannot modify
         raise HTTPException(
             status_code=403, detail="You do not have permission to modify this issue"
@@ -254,10 +266,10 @@ async def update_issue(
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     issue = await issue_service.update_issue(db, issue, data, changed_by=user.id)
-    return _issue_detail(issue, await _build_assignees(db, issue.id))
+    return _issue_detail(issue, await _build_assignees(db, issue.id), await _actual_time_ms(db, issue.id))
 
 
-def _issue_detail(issue, assignees: list):
+def _issue_detail(issue, assignees: list, actual_time_ms: int = 0):
     return {
         "id": issue.id,
         "title": issue.title,
@@ -291,6 +303,7 @@ def _issue_detail(issue, assignees: list):
         "start_date": issue.start_date,
         "due_date": issue.due_date,
         "time_estimate_ms": issue.time_estimate_ms,
+        "actual_time_ms": actual_time_ms,
         "comments": [
             _comment_dict(c) for c in (issue.comments or []) if not getattr(c, "parent_id", None)
         ],

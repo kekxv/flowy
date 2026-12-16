@@ -1097,6 +1097,8 @@
     "move_top": "Move to top",
     "edit": "Edit schedule",
     "start_date": "Start date",
+    "plan_and_time": "Plan and time",
+    "not_scheduled": "Not set",
     "due_date": "Due date",
     "save": "Save schedule",
     "saved": "Schedule saved",

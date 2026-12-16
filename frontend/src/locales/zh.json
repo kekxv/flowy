@@ -1097,6 +1097,8 @@
     "move_top": "移到队首",
     "edit": "编辑排期",
     "start_date": "开始日期",
+    "plan_and_time": "计划与工时",
+    "not_scheduled": "未设置",
     "due_date": "截止日期",
     "save": "保存排期",
     "saved": "排期已保存",

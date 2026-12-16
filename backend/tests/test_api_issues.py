@@ -31,6 +31,38 @@ async def _login(client, username="testuser", password="password123"):
 
 class TestIssueAPI:
     @pytest.mark.asyncio
+    async def test_issue_detail_returns_actual_time_for_all_entries_including_running(
+        self, db_session, test_user
+    ):
+        from datetime import datetime, timedelta
+
+        from app.models.tracking import TimeEntry
+
+        async with AsyncClient(
+            transport=_build_transport(db_session), base_url="http://test"
+        ) as client:
+            headers = await _login(client)
+            created = await client.post("/api/v1/issues", json={"title": "Time summary"}, headers=headers)
+            issue_id = created.json()["id"]
+            db_session.add_all([
+                TimeEntry(
+                    id="stopped-time", user_id=test_user.id, issue_id=issue_id,
+                    duration_ms=2_500_000, is_running=False,
+                ),
+                TimeEntry(
+                    id="active-time", user_id=test_user.id, issue_id=issue_id,
+                    duration_ms=500_000,
+                    started_at=(datetime.now() - timedelta(seconds=3)).isoformat(),
+                    is_running=True,
+                ),
+            ])
+            await db_session.commit()
+            detail = await client.get(f"/api/v1/issues/{issue_id}", headers=headers)
+
+        assert detail.status_code == 200
+        assert detail.json()["actual_time_ms"] >= 3_000_000
+
+    @pytest.mark.asyncio
     @pytest.mark.parametrize(
         "assignments,payload,expected",
         [
