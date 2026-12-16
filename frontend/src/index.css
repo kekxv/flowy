@@ -1351,19 +1351,46 @@ html[data-navigating="true"] .ws-main .page-wrap {
 /* Keep the calendar context and task names visible while navigating a long schedule. */
 .gantt-sticky-head { position:sticky; top:0; z-index:20; background:var(--bg-card,#fff); padding-top:8px; }
 .gantt-task-label { position:sticky; left:0; z-index:3; align-self:stretch; display:flex; flex-direction:column; justify-content:center; background:inherit; }
-.gantt-task-row--active { background:#eef6ff; }
-.gantt-task-row--active:hover { background:#e5f0ff; }
-.gantt-task-row--pending { background:#f8fafc; }
-.gantt-task-row--pending:hover { background:#f1f5f9; }
-.gantt-task-row--overdue { background:#fff1f2; }
-.gantt-task-row--overdue:hover { background:#ffe4e6; }
-.gantt-task-row--overrun { background:#fff7ed; }
-.gantt-task-row--overrun:hover { background:#ffedd5; }
-.gantt-task-row--overrun .gantt-task-label { background:#fff7ed; }
-.gantt-task-row--done { background:#f1f8f3; }
-.gantt-task-row--done:hover { background:#e8f3eb; }
-.gantt-task-row--active .gantt-task-label { background:#eef6ff; }
-.gantt-task-row--pending .gantt-task-label { background:#f8fafc; }
-.gantt-task-row--overdue .gantt-task-label { background:#fff1f2; }
-.gantt-task-row--done .gantt-task-label { background:#f1f8f3; }
+.gantt-task-row--active { background:#f7faff; }
+.gantt-task-row--active:hover { background:#f0f6ff; }
+.gantt-task-row--pending { background:#fbfcfe; }
+.gantt-task-row--pending:hover { background:#f5f7fa; }
+.gantt-task-row--overdue { background:#fffafa; box-shadow:inset 3px 0 #ef4444; }
+.gantt-task-row--overdue:hover { background:#fff5f5; }
+.gantt-task-row--overrun { background:#fffdfa; box-shadow:inset 3px 0 #f59e0b; }
+.gantt-task-row--overrun:hover { background:#fff8ed; }
+.gantt-task-row--done { background:#f8fbf8; }
+.gantt-task-row--done:hover { background:#f2f8f3; }
+.gantt-task-row--active .gantt-task-label { background:#f7faff; }
+.gantt-task-row--pending .gantt-task-label { background:#fbfcfe; }
+.gantt-task-row--overdue .gantt-task-label { background:#fffafa; }
+.gantt-task-row--overrun .gantt-task-label { background:#fffdfa; }
+.gantt-task-row--done .gantt-task-label { background:#f8fbf8; }
 .gantt-edit-panel { position:relative; z-index:5; }
+.gantt-queue-actions { display:flex; align-items:center; gap:2px; }
+.gantt-queue-actions button,.gantt-assignee-button,.gantt-edit-button { display:inline-flex; min-height:28px; align-items:center; justify-content:center; gap:4px; border-radius:7px; padding:0 6px; color:var(--text-muted); transition:background .15s,color .15s; }
+.gantt-queue-actions button:hover,.gantt-assignee-button:hover,.gantt-edit-button:hover { background:#fff; color:var(--primary); }
+.gantt-queue-actions button:disabled { opacity:.3; cursor:not-allowed; }
+.gantt-queue-actions span,.gantt-edit-button span { font-size:10px; white-space:nowrap; }
+.gantt-start-button { display:inline-flex; min-height:29px; align-items:center; gap:5px; border-radius:7px; padding:0 9px; background:var(--primary); color:white; font-size:10px; font-weight:650; white-space:nowrap; box-shadow:0 1px 2px rgba(37,99,235,.18); transition:background .15s,transform .15s; }
+.gantt-start-button:hover { background:#1d4ed8; transform:translateY(-1px); }
+@media (min-width:768px) {
+  .gantt-card { overflow-x:auto !important; }
+  .gantt-card > div { min-width:1120px; }
+  .gantt-sticky-head { top:0; margin-bottom:12px; padding:12px 0 10px; }
+  .gantt-task-row--active { background:#fff; box-shadow:inset 3px 0 #60a5fa; }
+  .gantt-task-row--active:hover { background:#f8fbff; }
+  .gantt-task-row--pending { background:#fff; box-shadow:inset 3px 0 #cbd5e1; }
+  .gantt-task-row--pending:hover { background:#fafbfc; }
+  .gantt-task-row--done { background:#fff; box-shadow:inset 3px 0 #6ab889; }
+  .gantt-task-row--done:hover { background:#f9fcfa; }
+  .gantt-task-row--overdue { background:#fffafa; }
+  .gantt-task-row--overrun { background:#fffdfa; }
+  .gantt-task-row--active .gantt-task-label,.gantt-task-row--pending .gantt-task-label,.gantt-task-row--done .gantt-task-label { background:transparent; }
+  .gantt-task-row--overdue .gantt-task-label { background:#fffafa; }
+  .gantt-task-row--overrun .gantt-task-label { background:#fffdfa; }
+  .gantt-task-label { min-height:104px; }
+  .gantt-task-row { min-height:108px; }
+  .gantt-edit-panel { grid-column:1 / -1; }
+  .gantt-queue-actions span,.gantt-edit-button span { font-size:11px; }
+}

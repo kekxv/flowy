@@ -739,7 +739,7 @@
     "closed": "已关闭",
     "open": "待处理",
     "total": "总计",
-    "schedule_task": "任务 / 类型 / 优先级",
+    "schedule_task": "任务 / 状态 / 操作",
     "no_schedule": "当前没有可显示的里程碑排期",
     "today": "今天",
     "time_range": "时间范围"
@@ -1142,6 +1142,8 @@
     "defer": "延一位",
     "start_insert": "插队并开始",
     "quick_start": "开始并置顶",
+    "queue_actions": "队列操作",
+    "edit_short": "排期",
     "duration_days": "排期天数",
     "capacity_title": "选择替代任务",
     "capacity_error": "该成员已有 3 项进行中任务，请选择要退回待处理的任务。",

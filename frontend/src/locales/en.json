@@ -739,7 +739,7 @@
     "closed": "closed",
     "open": "open",
     "total": "total",
-    "schedule_task": "Task / type / priority",
+    "schedule_task": "Task / status / actions",
     "no_schedule": "No milestone schedules to display",
     "today": "Today",
     "time_range": "Time range"
@@ -1142,6 +1142,8 @@
     "defer": "Defer one",
     "start_insert": "Jump the queue and start",
     "quick_start": "Start and prioritize",
+    "queue_actions": "Queue actions",
+    "edit_short": "Schedule",
     "duration_days": "Scheduled days",
     "capacity_title": "Choose replacement tasks",
     "capacity_error": "This person already has 3 active tasks. Choose tasks to return to the queue.",

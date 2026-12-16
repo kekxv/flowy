@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Pencil, Pin, Play, Save, UserRoundPen, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Pencil, Pin, Play, Save, UserRoundPen } from "lucide-react";
 import { getScheduleRisk } from "./scheduleRisk";
 
 export interface GanttItem {
@@ -105,7 +105,7 @@ export default function GanttChart({
           <span className="hidden text-xs font-semibold text-[var(--text)] sm:block">{t("schedule.timeline", "任务时间线")}</span>
           <div className="ml-auto flex rounded-lg bg-[var(--bg-muted)] p-1">{(["month", "quarter", "all"] as const).map((mode) => <button key={mode} type="button" aria-pressed={rangeMode === mode} onClick={() => setRangeMode(mode)} className={`rounded-md px-2.5 py-1.5 text-[10px] transition-colors ${rangeMode === mode ? "bg-white font-semibold text-[var(--primary)] shadow-sm" : "text-[var(--text-muted)] hover:text-[var(--text)]"}`}>{t(`schedule.range.${mode}`, mode === "month" ? "本月" : mode === "quarter" ? "本季度" : "全范围")}</button>)}</div>
         </div>
-        <div className="gantt-sticky-head mb-3 hidden grid-cols-[300px_1fr] border-b border-[var(--border-light)] pb-2 md:grid">
+        <div className="gantt-sticky-head mb-3 hidden grid-cols-[420px_1fr] border-b border-[var(--border-light)] pb-2 md:grid">
           <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">{t("milestones.schedule_task", "任务 / 类型 / 优先级")}</span>
           <div className="relative h-4">{ticks.map((tick) => <span key={tick} className="absolute -translate-x-1/2 whitespace-nowrap text-[10px] text-[var(--text-faint)]" style={{ left: left(tick) }}>{dateLabel(tick, lang)}</span>)}</div>
         </div>
@@ -142,12 +142,12 @@ export default function GanttChart({
                 <div className="mb-2 ml-12 h-1 overflow-hidden rounded-full bg-white"><span className="block h-full rounded-full bg-[var(--primary)] transition-[width]" style={{ width: `${Math.max(0, Math.min(100, milestone.progress ?? 0))}%` }}/></div>
               </div>
               <div className="hidden md:block">
-              <div className="pointer-events-none absolute bottom-0 left-[210px] md:left-[300px] right-0 top-0 z-0" aria-label={t("milestones.today", "今天")}><div className="absolute bottom-0 top-0 border-l border-dashed border-sky-400/60" style={{ left: todayX }} /></div>
-              <div className="relative z-[1] grid grid-cols-[210px_1fr] md:grid-cols-[300px_1fr] items-center gap-3">
+              <div className="pointer-events-none absolute bottom-0 left-[210px] md:left-[420px] right-0 top-0 z-0" aria-label={t("milestones.today", "今天")}><div className="absolute bottom-0 top-0 border-l border-dashed border-sky-400/60" style={{ left: todayX }} /></div>
+              <div className="relative z-[1] grid grid-cols-[210px_1fr] md:grid-cols-[420px_1fr] items-center gap-3">
                 <div className="flex min-w-0 items-center gap-1"><button type="button" aria-label={collapsed.has(milestone.id) ? t("schedule.expand", "展开任务") : t("schedule.collapse", "折叠任务")} onClick={() => setCollapsed(previous => { const next = new Set(previous); if (next.has(milestone.id)) next.delete(milestone.id); else next.add(milestone.id); return next; })} className="shrink-0 text-[var(--text-faint)]">{collapsed.has(milestone.id) ? <ChevronRight size={14}/> : <ChevronDown size={14}/>}</button><Link to={`/milestones/${milestone.id}`} className="truncate text-[13px] font-semibold text-[var(--text)] hover:text-[var(--primary)]">{milestone.name}<span className="ml-2 text-[10px] font-normal text-[var(--text-faint)]">{milestone.progress ?? 0}%</span></Link></div>
                 <TimelineBar start={milestoneStart} end={milestoneEnd} left={left} width={width} className="bg-[var(--primary)]/20" />
               </div>
-              {!collapsed.has(milestone.id) && milestone.participants && <div className="relative z-[1] ml-[210px] md:ml-[300px] mt-2 flex flex-wrap gap-2 text-[10px]">{milestone.participants.map(person => <span key={person.id} className="rounded-full bg-[var(--bg-muted)] px-2 py-1 text-[var(--text-muted)]">{person.display_name || person.username} · {person.task_count} {t("schedule.tasks", "项任务")} · {person.roles.map(role => t(`roles.${role}`, role)).join("/")}</span>)}</div>}
+              {!collapsed.has(milestone.id) && milestone.participants && <div className="relative z-[1] ml-[210px] md:ml-[420px] mt-2 flex flex-wrap gap-2 text-[10px]">{milestone.participants.map(person => <span key={person.id} className="rounded-full bg-[var(--bg-muted)] px-2 py-1 text-[var(--text-muted)]">{person.display_name || person.username} · {person.task_count} {t("schedule.tasks", "项任务")} · {person.roles.map(role => t(`roles.${role}`, role)).join("/")}</span>)}</div>}
               {!collapsed.has(milestone.id) && orderedIssues.map((issue) => {
                 const orderIndex = active.findIndex((candidate) => candidate.id === issue.id);
                 const isTerminal = terminalStatuses.has(issue.status);
@@ -223,30 +223,33 @@ function IssueRow({ milestone, issue, issueStart, issueEnd, risk, left, width, c
   };
 
   return (
-    <div className={`gantt-task-row group relative z-[1] mt-2 grid grid-cols-[210px_1fr] items-center gap-3 rounded-xl px-2 py-2 transition-colors md:grid-cols-[300px_1fr] gantt-task-row--${rowTone}`}>
-      <div className="gantt-task-label min-w-0 pl-3">
-        <div className="flex min-w-0 items-center gap-1.5">
-          <span className={`shrink-0 rounded-md px-1.5 py-0.5 text-[9px] font-semibold ${isFeature ? "bg-violet-50 text-violet-700" : "bg-amber-50 text-amber-700"}`}>{t(isFeature ? "issues.type.feature" : "issues.type.bug", isFeature ? "需求" : "问题")}</span>
-          <Link to={`/issues/${issue.id}`} className="truncate text-[12px] font-medium text-[var(--text)] hover:text-[var(--primary)]">{issue.title}</Link>
+    <div className={`gantt-task-row group relative z-[1] mt-1.5 grid grid-cols-[210px_1fr] items-center gap-3 rounded-lg px-2.5 py-2.5 transition-colors md:grid-cols-[420px_1fr] gantt-task-row--${rowTone}`}>
+      <div className="gantt-task-label min-w-0 pl-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${isFeature ? "bg-violet-50 text-violet-700" : "bg-amber-50 text-amber-700"}`}>{t(isFeature ? "issues.type.feature" : "issues.type.bug", isFeature ? "需求" : "问题")}</span>
+          <Link to={`/issues/${issue.id}`} className="min-w-0 truncate text-[13px] font-semibold text-[var(--text)] hover:text-[var(--primary)]">{issue.title}</Link>
+          <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium ${completed ? "bg-emerald-50 text-emerald-700" : issue.status === "in_progress" ? "bg-blue-50 text-blue-700" : "bg-slate-100 text-slate-600"}`}>{t(`issues.status.${issue.status}`, issue.status)}</span>
         </div>
-        <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px] text-[var(--text-faint)]">
-          <span>{t(`issues.priority.${issue.priority ?? "medium"}`, issue.priority ?? "medium")}</span><span>·</span>
-          <span>{t(`issues.status.${issue.status}`, issue.status)}</span>
-          {issue.assignees?.length ? <span className="inline-flex items-center gap-1">· {issue.assignees.slice(0, 3).map(person => <span key={person.id} title={`${person.display_name || person.username}: ${person.roles.map(role => t(`roles.${role}`, role)).join("/")}`} className="rounded bg-indigo-50 px-1 text-[9px] text-indigo-700">{person.display_name || person.username} · {person.roles.map(role => t(`roles.${role}`, role)).join("/")}</span>)}{issue.assignees.length > 3 && `+${issue.assignees.length - 3}`}</span> : <span>· {t("schedule.unassigned", "未分配")}</span>}
-          {issueStart === null && issueEnd === null ? <span className="rounded bg-slate-100 px-1 text-slate-600">{t("schedule.unscheduled", "未排期")}</span> : <span>{plannedStart}{plannedStart !== plannedEnd ? ` – ${plannedEnd}` : ""}</span>}
-          <span>·</span><span>{t("schedule.estimate_short", "预估")} {estimateMs > 0 ? formatHours(estimateMs) : t("schedule.not_estimated", "未预估")}</span><span>{t("schedule.actual_short", "已用")} {formatHours(actualMs)}</span>{estimateMs > 0 && <span>{t("schedule.remaining_short", "剩余")} {formatHours(remainingMs)}</span>}
-          {risk.overdueDays > 0 && <span role="status" className="rounded bg-red-50 px-1 text-red-700">{t("schedule.overdue_days", { count: risk.overdueDays, defaultValue: `逾期 ${risk.overdueDays} 天` })}</span>}
-          {risk.overEstimateMs > 0 && <span role="status" className="rounded bg-orange-50 px-1 text-orange-700">{t("schedule.over_estimate", { hours: formatHours(risk.overEstimateMs), defaultValue: `超出 ${formatHours(risk.overEstimateMs)}` })}</span>}
+        <div className="mt-1.5 flex min-w-0 items-center gap-2 overflow-hidden text-[11px] text-[var(--text-muted)]">
+          <span className="shrink-0">{t(`issues.priority.${issue.priority ?? "medium"}`, issue.priority ?? "medium")}</span>
+          <span className="text-[var(--border-strong)]">·</span>
+          <span className="gantt-assignees min-w-0 truncate" title={issue.assignees?.map(person => person.display_name || person.username).join("、") || t("schedule.unassigned", "未分配")}>
+            {issue.assignees?.length ? issue.assignees.slice(0, 2).map(person => person.display_name || person.username).join("、") + (issue.assignees.length > 2 ? ` +${issue.assignees.length - 2}` : "") : t("schedule.unassigned", "未分配")}
+          </span>
+          <span className="text-[var(--border-strong)]">·</span>
+          <span className="shrink-0">{issueStart === null && issueEnd === null ? t("schedule.unscheduled", "未排期") : `${plannedStart}${plannedStart !== plannedEnd ? ` – ${plannedEnd}` : ""}`}</span>
+          {risk.overdueDays > 0 && <span role="status" className="shrink-0 rounded-full bg-red-50 px-1.5 py-0.5 text-[10px] font-medium text-red-700">{t("schedule.overdue_days", { count: risk.overdueDays, defaultValue: `逾期 ${risk.overdueDays} 天` })}</span>}
+          {risk.overEstimateMs > 0 && <span role="status" className="shrink-0 rounded-full bg-orange-50 px-1.5 py-0.5 text-[10px] font-medium text-orange-700">{t("schedule.over_estimate", { hours: formatHours(risk.overEstimateMs), defaultValue: `超出 ${formatHours(risk.overEstimateMs)}` })}</span>}
         </div>
-        {canMove && <div className="mt-1 flex items-center gap-1">
-          <button type="button" disabled={atTop} aria-label={t("schedule.move_up", "提前一位")} onClick={() => void onReorder?.(milestone.id, issue.id, "up")} className="rounded p-0.5 text-[var(--text-faint)] hover:bg-[var(--bg-muted)] disabled:opacity-35"><ArrowUp size={12}/></button>
-          <button type="button" disabled={atBottom} aria-label={t("schedule.defer", "延一位")} onClick={() => void onReorder?.(milestone.id, issue.id, "down")} className="rounded p-0.5 text-[var(--text-faint)] hover:bg-[var(--bg-muted)] disabled:opacity-35"><ArrowDown size={12}/></button>
-          <button type="button" disabled={atTop} aria-label={t("schedule.move_top", "移到队首")} onClick={() => void onReorder?.(milestone.id, issue.id, "top")} className="rounded p-0.5 text-[var(--text-faint)] hover:bg-[var(--bg-muted)] disabled:opacity-35"><Pin size={12}/></button>
-          {canEdit && !isTerminal && issue.status !== "in_progress" && <button type="button" aria-label={t("schedule.start_insert", "插队并开始")} onClick={() => void onStart?.(milestone.id, issue)} className="inline-flex min-h-7 items-center gap-1 rounded-md bg-[var(--primary-subtle)] px-2 text-[10px] font-semibold text-[var(--primary)] hover:bg-blue-100"><Play size={11} fill="currentColor"/>{t("schedule.quick_start", "开始并置顶")}</button>}
-          {canEdit && <Link to={`/issues/${issue.id}/edit`} aria-label={t("schedule.manage_people", "管理负责人")} title={t("schedule.manage_people", "管理负责人")} className="rounded p-0.5 text-[var(--text-faint)] hover:bg-[var(--bg-muted)]"><UserRoundPen size={12}/></Link>}
-          {canEdit && onUpdate && <button type="button" aria-label={t("schedule.edit", "编辑排期")} onClick={() => setEditing(!editing)} className="rounded p-0.5 text-[var(--text-faint)] hover:bg-[var(--bg-muted)]">{editing ? <X size={12}/> : <Pencil size={12}/>}</button>}
-        </div>}
-        {canEdit && !canMove && <div className="mt-1 flex items-center gap-1">{onUpdate && <button type="button" aria-label={t("schedule.edit", "编辑排期")} onClick={() => setEditing(!editing)} className="rounded p-0.5 text-[var(--text-faint)] hover:bg-[var(--bg-muted)]">{editing ? <X size={12}/> : <Pencil size={12}/>}</button>}<Link to={`/issues/${issue.id}/edit`} aria-label={t("schedule.manage_people", "管理负责人")} title={t("schedule.manage_people", "管理负责人")} className="rounded p-0.5 text-[var(--text-faint)] hover:bg-[var(--bg-muted)]"><UserRoundPen size={12}/></Link></div>}
+        <div className="mt-2 flex flex-col items-stretch gap-1.5">
+          <div className="flex items-center gap-3 text-[10px] text-[var(--text-muted)]"><span>{t("schedule.estimate_short", "预估")} <b className="font-semibold text-[var(--text-secondary)]">{estimateMs > 0 ? formatHours(estimateMs) : t("schedule.not_estimated", "未预估")}</b></span><span>{t("schedule.actual_short", "已用")} <b className="font-semibold text-[var(--text-secondary)]">{formatHours(actualMs)}</b></span>{estimateMs > 0 && <span>{t("schedule.remaining_short", "剩余")} <b className="font-semibold text-[var(--text-secondary)]">{formatHours(remainingMs)}</b></span>}</div>
+          <div className="flex items-center justify-between gap-1">
+            {canMove && <div className="gantt-queue-actions" role="group" aria-label={t("schedule.queue_actions", "队列操作")}><button type="button" disabled={atTop} aria-label={t("schedule.move_up", "提前一位")} title={t("schedule.move_up", "提前一位")} onClick={() => void onReorder?.(milestone.id, issue.id, "up")}><ArrowUp size={12}/><span>{t("schedule.move_up", "提前一位")}</span></button><button type="button" disabled={atBottom} aria-label={t("schedule.defer", "延一位")} title={t("schedule.defer", "延一位")} onClick={() => void onReorder?.(milestone.id, issue.id, "down")}><ArrowDown size={12}/><span>{t("schedule.defer", "延一位")}</span></button><button type="button" disabled={atTop} aria-label={t("schedule.move_top", "移到队首")} title={t("schedule.move_top", "移到队首")} onClick={() => void onReorder?.(milestone.id, issue.id, "top")}><Pin size={12}/></button></div>}
+            {canEdit && !isTerminal && issue.status !== "in_progress" && <button type="button" aria-label={t("schedule.start_insert", "插队并开始")} onClick={() => void onStart?.(milestone.id, issue)} className="gantt-start-button"><Play size={11} fill="currentColor"/><span>{t("schedule.quick_start", "开始并置顶")}</span></button>}
+            {canEdit && onUpdate && <button type="button" aria-label={t("schedule.edit", "编辑排期")} onClick={() => setEditing(!editing)} className="gantt-edit-button"><Pencil size={12}/><span>{t("schedule.edit_short", "排期")}</span></button>}
+            {canEdit && <Link to={`/issues/${issue.id}/edit`} aria-label={t("schedule.manage_people", "管理负责人")} title={t("schedule.manage_people", "管理负责人")} className="gantt-assignee-button"><UserRoundPen size={13}/></Link>}
+          </div>
+        </div>
       </div>
       <TimelineBar start={issueStart} end={issueEnd} left={left} width={width} className={terminalStatuses.has(issue.status) ? "bg-emerald-500" : risk.overdueDays > 0 ? "bg-red-500" : risk.overEstimateMs > 0 ? "bg-orange-500" : "bg-[var(--primary)]"} itemId={issue.id} />
       {editing && <div className="gantt-edit-panel col-span-2 grid grid-cols-2 gap-3 rounded-xl border border-blue-100 bg-white p-3 shadow-sm md:grid-cols-4">
