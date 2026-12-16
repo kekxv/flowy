@@ -139,11 +139,11 @@
 - 接口返回 `{ "title": string, "content": string, "generated_at": string, "start_date": string, "end_date": string, "milestone_name": string }`；`content` 为已填入实时里程碑/问题/需求/工时数据的 Markdown。
 - 日期范围必须有效，且结束日期不早于开始日期。只统计计划日期与范围有交集的任务；没有完整计划日期的任务放在未排期部分。逾期只统计当前非终态任务；实际工时使用当前累计记录。
 - 三种内置模板分别生成周排期汇报、里程碑交付进度报告、逾期与工时超支风险清单。报告生成时间和统计日期范围写入报告正文。
-- 前端弹窗支持选择里程碑、模板、日期范围和报告语言；生成后可编辑 Markdown 预览文本、重新生成、复制和下载 `.md` 文件。
+- 前端弹窗支持选择里程碑、模板、日期范围和报告语言；报告从实时数据自动生成并只读展示，条件变化后自动刷新，也可以手动刷新、复制和下载 `.md` 文件。
 
 - [x] **步骤 1：编写失败的报告 API 测试。** 覆盖三种模板、问题和需求统计、日期范围边界、未排期任务单列、完成度、预估/实际工时、逾期/超支风险、无数据里程碑、无效日期范围及中英文输出。
 - [x] **步骤 2：运行 `cd backend && uv run pytest tests/test_api_milestone_reports.py -q`**，确认报告生成路由和服务尚不存在。
 - [x] **步骤 3：实现报告数据汇总和 Markdown 模板。** 在 `schedule_report_service.py` 中按指定里程碑和日期范围读取任务与实际工时，确定性地生成三类中文/英文报告；在里程碑 API 中加入经过认证的生成路由。
-- [x] **步骤 4：实现报告生成弹窗。** 从甘特图入口打开弹窗，加载选择项，调用生成接口，将返回正文放入可编辑文本区，并实现重新生成、复制和下载 Markdown。
-- [x] **步骤 5：编写并运行报告弹窗测试。** 验证模板/日期提交、正文预览编辑、复制/下载行为和 API 错误提示；执行 `cd frontend && npm test -- ScheduleReportDialog.test.tsx` 并确认通过。
+- [x] **步骤 4：实现报告生成弹窗。** 从甘特图入口打开弹窗，加载选择项，调用生成接口，只读展示返回正文，并实现自动刷新、手动刷新、复制和下载 Markdown。
+- [x] **步骤 5：编写并运行报告弹窗测试。** 验证模板/日期提交、报告只读展示、自动更新、复制/下载行为和 API 错误提示；执行 `cd frontend && npm test -- ScheduleReportDialog.test.tsx` 并确认通过。
 - [x] **步骤 6：验证整合后的排期与报告功能。** 执行 `cd backend && uv run pytest tests/test_api_issues.py tests/test_api_milestones.py tests/test_api_milestone_reports.py -q` 和 `cd frontend && npm test -- GanttChart.test.tsx MilestonesPage.test.tsx IssueCreatePage.test.tsx ScheduleReportDialog.test.tsx && npm run build`，确认命令通过。

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Pencil, Pin, Save, UserRoundPen, X } from "lucide-react";
+import { getScheduleRisk } from "./scheduleRisk";
 
 export interface GanttItem {
   id: string;
@@ -45,23 +46,6 @@ function dateValue(value?: string | null): number | null {
   const parsed = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
   if (parsed.getFullYear() !== Number(match[1]) || parsed.getMonth() !== Number(match[2]) - 1 || parsed.getDate() !== Number(match[3])) return null;
   return parsed.getTime();
-}
-
-function asDay(value: string | Date): number {
-  if (value instanceof Date) return new Date(value.getFullYear(), value.getMonth(), value.getDate()).getTime();
-  return dateValue(value) ?? dateValue(new Date().toISOString().slice(0, 10))!;
-}
-
-export function getScheduleRisk(item: GanttItem, today: string | Date = new Date()): { overdueDays: number; overEstimateMs: number } {
-  if (terminalStatuses.has(item.status)) return { overdueDays: 0, overEstimateMs: 0 };
-  const due = dateValue(item.due_date);
-  const todayValue = asDay(today);
-  return {
-    overdueDays: due !== null && due < todayValue ? Math.floor((todayValue - due) / dayMs) : 0,
-    overEstimateMs: (item.time_estimate_ms ?? 0) > 0
-      ? Math.max(0, (item.actual_time_ms ?? 0) - (item.time_estimate_ms ?? 0))
-      : 0,
-  };
 }
 
 function formatHours(ms: number): string {

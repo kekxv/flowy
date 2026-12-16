@@ -1,7 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { expect, it, vi } from 'vitest'
-import GanttChart, { getScheduleRisk } from './GanttChart'
+import GanttChart from './GanttChart'
+import { getScheduleRisk } from './scheduleRisk'
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, opts?: unknown) => typeof opts === 'string' ? opts : key, i18n: { language: 'zh-CN', resolvedLanguage: 'zh-CN' } }) }))
 const issue = { id: 'a', title: 'Export', status: 'open', issue_type: 'feature', priority: 'high', created_at: '2026-06-01', start_date: '2026-06-01', due_date: '2026-06-10', time_estimate_ms: 3600000, actual_time_ms: 7200000, schedule_order: 0, can_edit: true }
 it('keeps overdue days separate from estimate overrun and ignores terminal/zero estimates', () => {

@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { AlertTriangle, CalendarDays, RefreshCw, SlidersHorizontal, UsersRound } from 'lucide-react';
 import api from '../../api/client';
 import { updateIssue } from '../../api/issues';
-import GanttChart, { getScheduleRisk, type GanttItem, type GanttMilestone } from '../GanttChart';
+import GanttChart, { type GanttItem, type GanttMilestone } from '../GanttChart';
+import { getScheduleRisk } from '../scheduleRisk';
 
 type Milestone = Omit<GanttMilestone, 'issues'>;
 interface SchedulePage {
